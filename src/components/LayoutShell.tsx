@@ -10,9 +10,12 @@ import { ToastContainer } from "@/components/Toast";
 
 export function LayoutShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const isAdminRoute = pathname.startsWith("/admin");
+  // Staff/admin portals and the login screen have their own chrome.
+  const isPortalRoute = ["/admin", "/staff", "/login"].some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
 
-  if (isAdminRoute) {
+  if (isPortalRoute) {
     return (
       <>
         <main className="min-h-screen flex-1">{children}</main>

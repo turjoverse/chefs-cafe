@@ -92,12 +92,12 @@ function AddonModalContent({
       />
 
       {/* Modal Panel */}
-      <div className="animate-scale-in relative flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-amber-500/25 bg-[#17120e] shadow-2xl">
+      <div className="animate-scale-in relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-amber-500/25 bg-[#17120e] shadow-2xl">
         {/* Close Button */}
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-3.5 top-3.5 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/65 text-[#faf6f0] backdrop-blur-md hover:bg-black/85 transition-colors"
+          className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-black/65 text-[#faf6f0] backdrop-blur-md hover:bg-black/85 transition-colors"
           aria-label="Close customization modal"
         >
           <X className="h-4.5 w-4.5" />
@@ -106,7 +106,7 @@ function AddonModalContent({
         {/* Scrollable Body */}
         <div className="overflow-y-auto flex-1">
           {/* Header Image */}
-          <div className="relative h-52 w-full">
+          <div className="relative h-44 w-full sm:h-52">
             <FoodImage
               src={item.image}
               alt={item.name}
@@ -134,7 +134,7 @@ function AddonModalContent({
                 </div>
                 <h2
                   id="addon-modal-title"
-                  className="font-serif text-2xl font-bold text-[#faf6f0] leading-tight"
+                  className="font-serif text-xl font-bold sm:text-2xl text-[#faf6f0] leading-tight"
                 >
                   {item.name}
                 </h2>
@@ -173,7 +173,7 @@ function AddonModalContent({
                     <label
                       key={addon.id}
                       className={cn(
-                        "flex cursor-pointer items-center justify-between rounded-xl border px-3.5 py-3 transition-all select-none",
+                        "flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-3 transition-all select-none",
                         isChecked
                           ? "border-amber-400/60 bg-amber-500/12"
                           : "border-white/10 bg-[#201913] hover:border-amber-500/30"
@@ -225,21 +225,21 @@ function AddonModalContent({
                 onChange={(e) => setNote(e.target.value)}
                 maxLength={180}
                 placeholder="e.g., Less spicy, extra sauce packets, cut in half..."
-                className="w-full resize-none rounded-xl border border-white/12 bg-[#201913] px-3.5 py-2.5 text-sm text-[#faf6f0] placeholder:text-[#7c6f60] focus:border-amber-400/60 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                className="w-full resize-none rounded-xl border border-white/12 bg-[#201913] px-3.5 py-3 text-base text-[#faf6f0] sm:text-sm placeholder:text-[#7c6f60] focus:border-amber-400/60 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
               />
             </div>
           </div>
         </div>
 
         {/* Sticky Footer */}
-        <div className="border-t border-white/10 bg-[#120e0a] px-5 py-4">
+        <div className="border-t border-white/10 bg-[#120e0a] px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div className="flex items-center gap-3">
             {/* Quantity Stepper */}
             <div className="flex items-center rounded-full border border-white/12 bg-[#1f1812] p-1">
               <button
                 type="button"
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-[#f4ebe0] hover:bg-white/10 transition-colors"
+                className="flex h-11 w-11 items-center justify-center rounded-full text-[#f4ebe0] hover:bg-white/10 transition-colors"
                 aria-label="Decrease quantity"
               >
                 <Minus className="h-4 w-4" />
@@ -250,7 +250,7 @@ function AddonModalContent({
               <button
                 type="button"
                 onClick={() => setQuantity((q) => Math.min(20, q + 1))}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-[#f4ebe0] hover:bg-white/10 transition-colors"
+                className="flex h-11 w-11 items-center justify-center rounded-full text-[#f4ebe0] hover:bg-white/10 transition-colors"
                 aria-label="Increase quantity"
               >
                 <Plus className="h-4 w-4" />
@@ -261,7 +261,7 @@ function AddonModalContent({
             <button
               type="button"
               onClick={handleConfirm}
-              className="amber-glow-btn flex flex-1 items-center justify-center gap-2 rounded-full py-3 px-4 text-sm font-bold text-[#120d08] cursor-pointer"
+              className="amber-glow-btn flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-bold text-[#120d08] cursor-pointer"
             >
               <ShoppingBag className="h-4 w-4 stroke-[2.3]" />
               <span>Add to Cart • {formatBDT(lineTotal)}</span>

@@ -5,6 +5,7 @@ import type {
   EmployeeShift,
   Expense,
   ExpenseCategory,
+  ExpensePeriod,
   MenuCategory,
   MenuItem,
   Order,
@@ -21,6 +22,18 @@ export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
   "Other",
 ];
 
+/** Customer-friendly labels. Stored values stay unchanged for backward compatibility. */
+export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
+  Ingredients: "Ingredients / Grocery",
+  Utilities: "Utility Bills",
+  Packaging: "Delivery / Packaging",
+  Rent: "Rent",
+  Maintenance: "Maintenance",
+  Other: "Other",
+};
+
+export const EXPENSE_PERIODS: ExpensePeriod[] = ["Daily", "Monthly"];
+
 export const EMPLOYEE_SHIFTS: EmployeeShift[] = [
   "Morning",
   "Evening",
@@ -29,15 +42,15 @@ export const EMPLOYEE_SHIFTS: EmployeeShift[] = [
 
 export const STAFF_ACCOUNTS: StaffAccount[] = [
   {
-    id: "admin",
-    password: "chefs@2026",
+    id: "admin@chefscafe.com",
+    password: "admin123",
     name: "Arifuzzaman Khan",
     role: "admin",
     title: "Owner & General Manager",
   },
   {
-    id: "staff",
-    password: "kitchen@2026",
+    id: "staff@chefscafe.com",
+    password: "staff123",
     name: "Sajib Ahmed",
     role: "staff",
     title: "Kitchen Supervisor",
@@ -480,7 +493,7 @@ export const INITIAL_EMPLOYEES: Employee[] = [
     phone: "01913-440103",
     shift: "Evening",
     monthlySalary: 28000,
-    salaryStatus: "Unpaid",
+    salaryStatus: "Pending",
     joinDate: "2024-07-01",
   },
   {
@@ -490,7 +503,7 @@ export const INITIAL_EMPLOYEES: Employee[] = [
     phone: "01614-550104",
     shift: "Full Day",
     monthlySalary: 35000,
-    salaryStatus: "Unpaid",
+    salaryStatus: "Pending",
     joinDate: "2024-03-10",
   },
   {
@@ -511,7 +524,7 @@ export const INITIAL_EMPLOYEES: Employee[] = [
     phone: "01816-770106",
     shift: "Full Day",
     monthlySalary: 14000,
-    salaryStatus: "Unpaid",
+    salaryStatus: "Pending",
     joinDate: "2025-01-12",
   },
   {
@@ -521,7 +534,7 @@ export const INITIAL_EMPLOYEES: Employee[] = [
     phone: "01917-880107",
     shift: "Evening",
     monthlySalary: 16000,
-    salaryStatus: "Unpaid",
+    salaryStatus: "Pending",
     joinDate: "2025-03-01",
   },
 ];

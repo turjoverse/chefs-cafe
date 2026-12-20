@@ -15,6 +15,11 @@
   --accent-amber-deep: #d97706;
 }
 
+@theme {
+  /* Tablet = 641-1024px, Desktop = 1025px+ */
+  --breakpoint-lg: 1025px;
+}
+
 @theme inline {
   --color-background: var(--bg-primary);
   --color-foreground: var(--text-primary);
@@ -176,4 +181,48 @@ body {
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* Touch-friendly sizing                                               */
+/* On phones, tablets and any touch device every control gets at least */
+/* a 44x44px target (WCAG 2.5.5 / Apple HIG). Add .tap-auto to opt out. */
+/* ------------------------------------------------------------------ */
+@media (max-width: 1024px), (pointer: coarse) {
+  button:not(.tap-auto),
+  select,
+  summary,
+  [role="tab"] {
+    min-height: 44px;
+  }
+
+  button:not(.tap-auto):has(> svg:only-child) {
+    min-width: 44px;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea {
+    min-height: 44px;
+  }
+}
+
+/* iOS Safari zooms the page when a focused field is under 16px. */
+@media (max-width: 640px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Respect users who ask for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }

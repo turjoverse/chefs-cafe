@@ -52,6 +52,8 @@ interface CafeContextValue {
   employees: Employee[];
   expenses: Expense[];
   authSession: AuthSession | null;
+  /** True right after an explicit logout so route guards skip the ?next= param. */
+  justLoggedOut: boolean;
   lastOrderId: string | null;
   isHydrated: boolean;
   isCartOpen: boolean;
@@ -74,16 +76,24 @@ interface CafeContextValue {
   clearCart: () => void;
   placeOrder: (customer: CustomerDetails, payment: PaymentDetails) => Order;
   updateOrderStatus: (orderId: string, status: OrderStatus) => void;
-  addMenuItem: (item: Omit<MenuItem, "id" | "inStock">) => MenuItem;
+  addMenuItem: (item: Omit<MenuItem, "id" | "inStock">) => MenuItem | null;
+  updateMenuItem: (
+    itemId: string,
+    patch: Partial<Omit<MenuItem, "id">>
+  ) => void;
   toggleMenuItemStock: (itemId: string) => void;
   adjustMenuItemStock: (itemId: string, delta: number) => void;
   setMenuItemStockQty: (itemId: string, qty: number) => void;
   deleteMenuItem: (itemId: string) => void;
-  addEmployee: (emp: Omit<Employee, "id">) => Employee;
+  addEmployee: (emp: Omit<Employee, "id">) => Employee | null;
+  updateEmployee: (
+    employeeId: string,
+    patch: Partial<Omit<Employee, "id">>
+  ) => void;
   toggleEmployeeSalaryStatus: (employeeId: string) => void;
   updateEmployeeSalary: (employeeId: string, monthlySalary: number) => void;
   deleteEmployee: (employeeId: string) => void;
-  addExpense: (exp: Omit<Expense, "id">) => Expense;
+  addExpense: (exp: Omit<Expense, "id">) => Expense | null;
   deleteExpense: (expenseId: string) => void;
   loginStaff: (
     id: string,
@@ -130,6 +140,31 @@ function normalizeMenuItem(item: MenuItem): MenuItem {
   };
 }
 
+function normalizeEmployee(emp: Employee): Employee {
+  // Older saved data used "Unpaid"; the app now calls it "Pending".
+  const raw = emp.salaryStatus as string;
+  return { ...emp, salaryStatus: raw === "Paid" ? "Paid" : "Pending" };
+}
+
+/**
+ * Rebuild the session from the known demo accounts so a stale or hand-edited
+ * localStorage entry can never grant a role it shouldn't.
+ */
+function resolveSession(stored: AuthSession | null): AuthSession | null {
+  if (!stored || typeof stored.id !== "string") return null;
+  const account = STAFF_ACCOUNTS.find(
+    (acc) => acc.id.toLowerCase() === stored.id.toLowerCase()
+  );
+  if (!account) return null;
+  return {
+    id: account.id,
+    name: account.name,
+    role: account.role,
+    title: account.title,
+    loggedInAt: stored.loggedInAt ?? new Date().toISOString(),
+  };
+}
+
 export function CafeProvider({ children }: { children: React.ReactNode }) {
   const [menuItems, setMenuItems] = useState<MenuItem[]>(INITIAL_MENU_ITEMS);
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -137,6 +172,7 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
   const [employees, setEmployees] = useState<Employee[]>(INITIAL_EMPLOYEES);
   const [expenses, setExpenses] = useState<Expense[]>(INITIAL_EXPENSES);
   const [authSession, setAuthSession] = useState<AuthSession | null>(null);
+  const [justLoggedOut, setJustLoggedOut] = useState(false);
   const [lastOrderId, setLastOrderId] = useState<string | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
 
@@ -206,7 +242,7 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
         Array.isArray(storedEmployees) &&
         storedEmployees.length > 0
       ) {
-        setEmployees(storedEmployees);
+        setEmployees(storedEmployees.map(normalizeEmployee));
       } else {
         setEmployees(INITIAL_EMPLOYEES);
         window.localStorage.setItem(
@@ -225,7 +261,7 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
         );
       }
 
-      setAuthSession(storedAuth);
+      setAuthSession(resolveSession(storedAuth));
       setLastOrderId(storedLastId);
       setIsHydrated(true);
     });
@@ -242,12 +278,16 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
         } else if (e.key === STORAGE_KEYS.CART && e.newValue) {
           setCart(JSON.parse(e.newValue) as CartItem[]);
         } else if (e.key === STORAGE_KEYS.EMPLOYEES && e.newValue) {
-          setEmployees(JSON.parse(e.newValue) as Employee[]);
+          setEmployees(
+            (JSON.parse(e.newValue) as Employee[]).map(normalizeEmployee)
+          );
         } else if (e.key === STORAGE_KEYS.EXPENSES && e.newValue) {
           setExpenses(JSON.parse(e.newValue) as Expense[]);
         } else if (e.key === STORAGE_KEYS.AUTH_SESSION) {
           setAuthSession(
-            e.newValue ? (JSON.parse(e.newValue) as AuthSession) : null
+            e.newValue
+              ? resolveSession(JSON.parse(e.newValue) as AuthSession)
+              : null
           );
         } else if (e.key === STORAGE_KEYS.LAST_ORDER_ID && e.newValue) {
           setLastOrderId(JSON.parse(e.newValue) as string | null);
@@ -481,8 +521,22 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
     [cart, cartPricing, orders, showToast]
   );
 
+  const isLoggedIn = authSession !== null;
+  const isAdmin = authSession?.role === "admin";
+
+  const denyAction = useCallback(
+    (description = "This action is limited to the Admin / Owner account.") => {
+      showToast("Access Denied", "error", description);
+    },
+    [showToast]
+  );
+
   const updateOrderStatus = useCallback(
     (orderId: string, status: OrderStatus) => {
+      if (!isLoggedIn) {
+        denyAction("Sign in to the Staff Portal to update orders.");
+        return;
+      }
       setOrders((prev) =>
         prev.map((order) => {
           if (order.id !== orderId) return order;
@@ -502,11 +556,15 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
       );
       showToast(`${orderId} updated`, "info", `Status changed to "${status}"`);
     },
-    [showToast]
+    [isLoggedIn, denyAction, showToast]
   );
 
   const addMenuItem = useCallback(
-    (itemData: Omit<MenuItem, "id" | "inStock">): MenuItem => {
+    (itemData: Omit<MenuItem, "id" | "inStock">): MenuItem | null => {
+      if (!isAdmin) {
+        denyAction();
+        return null;
+      }
       const safeQty = Math.max(0, Math.round(itemData.stockQty || 0));
       const newItem: MenuItem = {
         ...itemData,
@@ -519,11 +577,41 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
       showToast("New dish added to menu", "success", newItem.name);
       return newItem;
     },
-    [showToast]
+    [isAdmin, denyAction, showToast]
+  );
+
+  const updateMenuItem = useCallback(
+    (itemId: string, patch: Partial<Omit<MenuItem, "id">>) => {
+      if (!isAdmin) {
+        denyAction();
+        return;
+      }
+      let updatedName = "";
+      setMenuItems((prev) =>
+        prev.map((item) => {
+          if (item.id !== itemId) return item;
+          const next: MenuItem = { ...item, ...patch };
+          const qty = Math.max(0, Math.round(next.stockQty || 0));
+          next.stockQty = qty;
+          // Keep In Stock consistent with quantity when quantity is edited.
+          if (patch.stockQty !== undefined && patch.inStock === undefined) {
+            next.inStock = qty > 0;
+          }
+          updatedName = next.name;
+          return next;
+        })
+      );
+      showToast("Menu item updated", "success", updatedName || undefined);
+    },
+    [isAdmin, denyAction, showToast]
   );
 
   const toggleMenuItemStock = useCallback(
     (itemId: string) => {
+      if (!isAdmin) {
+        denyAction();
+        return;
+      }
       let targetName = "";
       let nextState = true;
       setMenuItems((prev) =>
@@ -546,51 +634,73 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
         );
       }
     },
-    [showToast]
+    [isAdmin, denyAction, showToast]
   );
 
-  const adjustMenuItemStock = useCallback((itemId: string, delta: number) => {
-    setMenuItems((prev) =>
-      prev.map((item) => {
-        if (item.id !== itemId) return item;
-        const nextQty = Math.max(0, item.stockQty + delta);
-        return {
-          ...item,
-          stockQty: nextQty,
-          inStock: nextQty > 0 ? true : false,
-        };
-      })
-    );
-  }, []);
+  const adjustMenuItemStock = useCallback(
+    (itemId: string, delta: number) => {
+      if (!isAdmin) {
+        denyAction();
+        return;
+      }
+      setMenuItems((prev) =>
+        prev.map((item) => {
+          if (item.id !== itemId) return item;
+          const nextQty = Math.max(0, item.stockQty + delta);
+          return {
+            ...item,
+            stockQty: nextQty,
+            inStock: nextQty > 0 ? true : false,
+          };
+        })
+      );
+    },
+    [isAdmin, denyAction]
+  );
 
-  const setMenuItemStockQty = useCallback((itemId: string, qty: number) => {
-    const safeQty = Math.max(0, Math.round(qty || 0));
-    setMenuItems((prev) =>
-      prev.map((item) => {
-        if (item.id !== itemId) return item;
-        return {
-          ...item,
-          stockQty: safeQty,
-          inStock: safeQty > 0,
-        };
-      })
-    );
-  }, []);
+  const setMenuItemStockQty = useCallback(
+    (itemId: string, qty: number) => {
+      if (!isAdmin) {
+        denyAction();
+        return;
+      }
+      const safeQty = Math.max(0, Math.round(qty || 0));
+      setMenuItems((prev) =>
+        prev.map((item) => {
+          if (item.id !== itemId) return item;
+          return {
+            ...item,
+            stockQty: safeQty,
+            inStock: safeQty > 0,
+          };
+        })
+      );
+    },
+    [isAdmin, denyAction]
+  );
 
   const deleteMenuItem = useCallback(
     (itemId: string) => {
+      if (!isAdmin) {
+        denyAction();
+        return;
+      }
       const target = menuItems.find((i) => i.id === itemId);
       setMenuItems((prev) => prev.filter((item) => item.id !== itemId));
       if (target) {
         showToast("Menu item removed", "info", target.name);
       }
     },
-    [menuItems, showToast]
+    [isAdmin, denyAction, menuItems, showToast]
   );
 
-  // Employee & Salary actions
+  // Employee & Salary actions (admin only)
   const addEmployee = useCallback(
-    (empData: Omit<Employee, "id">): Employee => {
+    (empData: Omit<Employee, "id">): Employee | null => {
+      if (!isAdmin) {
+        denyAction();
+        return null;
+      }
       const newEmp: Employee = {
         ...empData,
         id: `emp-${Date.now().toString().slice(-5)}`,
@@ -599,18 +709,51 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
       showToast("Employee added", "success", newEmp.name);
       return newEmp;
     },
-    [showToast]
+    [isAdmin, denyAction, showToast]
+  );
+
+  const updateEmployee = useCallback(
+    (employeeId: string, patch: Partial<Omit<Employee, "id">>) => {
+      if (!isAdmin) {
+        denyAction();
+        return;
+      }
+      let updatedName = "";
+      setEmployees((prev) =>
+        prev.map((emp) => {
+          if (emp.id !== employeeId) return emp;
+          const next: Employee = { ...emp, ...patch };
+          next.monthlySalary = Math.max(0, Math.round(next.monthlySalary || 0));
+          // Stamp the pay date when an edit flips the status to Paid.
+          if (
+            patch.salaryStatus === "Paid" &&
+            emp.salaryStatus !== "Paid" &&
+            !patch.lastPaidDate
+          ) {
+            next.lastPaidDate = new Date().toISOString().slice(0, 10);
+          }
+          updatedName = next.name;
+          return next;
+        })
+      );
+      showToast("Employee updated", "success", updatedName || undefined);
+    },
+    [isAdmin, denyAction, showToast]
   );
 
   const toggleEmployeeSalaryStatus = useCallback(
     (employeeId: string) => {
+      if (!isAdmin) {
+        denyAction();
+        return;
+      }
       let targetName = "";
       let nextStatus: Employee["salaryStatus"] = "Paid";
       setEmployees((prev) =>
         prev.map((emp) => {
           if (emp.id !== employeeId) return emp;
           targetName = emp.name;
-          nextStatus = emp.salaryStatus === "Paid" ? "Unpaid" : "Paid";
+          nextStatus = emp.salaryStatus === "Paid" ? "Pending" : "Paid";
           return {
             ...emp,
             salaryStatus: nextStatus,
@@ -629,11 +772,15 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
         );
       }
     },
-    [showToast]
+    [isAdmin, denyAction, showToast]
   );
 
   const updateEmployeeSalary = useCallback(
     (employeeId: string, monthlySalary: number) => {
+      if (!isAdmin) {
+        denyAction();
+        return;
+      }
       const safeSalary = Math.max(0, Math.round(monthlySalary || 0));
       setEmployees((prev) =>
         prev.map((emp) =>
@@ -642,23 +789,31 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
       );
       showToast("Salary updated", "info");
     },
-    [showToast]
+    [isAdmin, denyAction, showToast]
   );
 
   const deleteEmployee = useCallback(
     (employeeId: string) => {
+      if (!isAdmin) {
+        denyAction();
+        return;
+      }
       const target = employees.find((e) => e.id === employeeId);
       setEmployees((prev) => prev.filter((e) => e.id !== employeeId));
       if (target) {
         showToast("Employee removed", "info", target.name);
       }
     },
-    [employees, showToast]
+    [isAdmin, denyAction, employees, showToast]
   );
 
-  // Expense actions
+  // Expense actions (admin only)
   const addExpense = useCallback(
-    (expData: Omit<Expense, "id">): Expense => {
+    (expData: Omit<Expense, "id">): Expense | null => {
+      if (!isAdmin) {
+        denyAction();
+        return null;
+      }
       const newExp: Expense = {
         ...expData,
         id: `exp-${Date.now().toString().slice(-6)}`,
@@ -667,18 +822,22 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
       showToast("Expense recorded", "info", newExp.title);
       return newExp;
     },
-    [showToast]
+    [isAdmin, denyAction, showToast]
   );
 
   const deleteExpense = useCallback(
     (expenseId: string) => {
+      if (!isAdmin) {
+        denyAction();
+        return;
+      }
       setExpenses((prev) => prev.filter((e) => e.id !== expenseId));
       showToast("Expense deleted", "info");
     },
-    [showToast]
+    [isAdmin, denyAction, showToast]
   );
 
-  // Admin & Staff Auth (Demo LocalStorage Gate)
+  // Staff & Admin Auth (demo LocalStorage gate)
   const loginStaff = useCallback(
     (id: string, password: string) => {
       const normalizedId = id.trim().toLowerCase();
@@ -689,7 +848,7 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
       if (!matched) {
         return {
           ok: false,
-          error: "Invalid Staff/Admin ID or Password. Please try again.",
+          error: "Incorrect email or password. Check the details and try again.",
         };
       }
 
@@ -701,10 +860,13 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
         loggedInAt: new Date().toISOString(),
       };
       setAuthSession(session);
+      setJustLoggedOut(false);
       showToast(
         `Welcome, ${matched.name}`,
         "success",
-        `Signed in as ${matched.role.toUpperCase()}`
+        matched.role === "admin"
+          ? "Signed in as Admin / Owner"
+          : "Signed in as Kitchen Staff"
       );
       return { ok: true, session };
     },
@@ -713,10 +875,15 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
 
   const logoutStaff = useCallback(() => {
     setAuthSession(null);
-    showToast("Signed out of Staff Portal", "info");
+    setJustLoggedOut(true);
+    showToast("Signed out", "info", "See you next shift!");
   }, [showToast]);
 
   const resetDemoData = useCallback(() => {
+    if (!isAdmin) {
+      denyAction();
+      return;
+    }
     const defaults = createInitialOrders();
     setMenuItems(INITIAL_MENU_ITEMS);
     setOrders(defaults);
@@ -744,7 +911,7 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
       "info",
       "Menu, stock, orders, employees & expenses reset."
     );
-  }, [showToast]);
+  }, [isAdmin, denyAction, showToast]);
 
   const value = useMemo(
     () => ({
@@ -754,6 +921,7 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
       employees,
       expenses,
       authSession,
+      justLoggedOut,
       lastOrderId,
       isHydrated,
       isCartOpen,
@@ -772,11 +940,13 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
       placeOrder,
       updateOrderStatus,
       addMenuItem,
+      updateMenuItem,
       toggleMenuItemStock,
       adjustMenuItemStock,
       setMenuItemStockQty,
       deleteMenuItem,
       addEmployee,
+      updateEmployee,
       toggleEmployeeSalaryStatus,
       updateEmployeeSalary,
       deleteEmployee,
@@ -795,6 +965,7 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
       employees,
       expenses,
       authSession,
+      justLoggedOut,
       lastOrderId,
       isHydrated,
       isCartOpen,
@@ -812,11 +983,13 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
       placeOrder,
       updateOrderStatus,
       addMenuItem,
+      updateMenuItem,
       toggleMenuItemStock,
       adjustMenuItemStock,
       setMenuItemStockQty,
       deleteMenuItem,
       addEmployee,
+      updateEmployee,
       toggleEmployeeSalaryStatus,
       updateEmployeeSalary,
       deleteEmployee,
