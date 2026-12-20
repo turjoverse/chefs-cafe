@@ -267,7 +267,7 @@ export function AdminOverviewPanel({ onNavigateTab }: AdminOverviewPanelProps) {
             Sales by Category
           </h3>
           <p className="mt-0.5 text-xs text-[#9e8f7d]">
-            Itemized food revenue across the beef-free menu
+            Itemized food revenue across the menu
           </p>
 
           <div className="mt-5 space-y-4">

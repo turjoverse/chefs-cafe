@@ -17,7 +17,7 @@ const playfairDisplay = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: "Chefs Cafe | Authentic Beef-Free Kitchen & Restaurant Management",
+  title: "Chefs Cafe | Authentic Dhaka Kitchen & Restaurant Management",
   description:
     "Order royal Mutton Kacchi Biryani, Chicken platters, burgers, BBQ Chicken Pizza, and chilled drinks across Dhaka. Live order tracking & kitchen admin dashboard.",
 };

@@ -5,7 +5,7 @@ import { MenuSection } from "@/components/MenuSection";
 const HIGHLIGHTS = [
   {
     icon: ShieldCheck,
-    title: "100% Beef-Free Halal Kitchen",
+    title: "Halal Mutton & Chicken Kitchen",
     description:
       "Strictly premium mutton, tender chicken, stone-baked pizzas, and fresh cafe coolers crafted daily.",
   },

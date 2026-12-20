@@ -62,7 +62,7 @@ export function MenuSection() {
             Freshly Prepared Menu
           </span>
           <h2 className="mt-1.5 font-serif text-3xl font-bold text-[#faf6f0] sm:text-4xl">
-            Explore Our Beef-Free Kitchen
+            Explore Our Menu
           </h2>
           <p className="mt-1 text-sm text-[#a89a89]">
             Handcrafted mutton biryani, chicken platters, burgers, stone-baked
