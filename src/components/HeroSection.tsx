@@ -27,7 +27,7 @@ export function HeroSection() {
       <div className="pointer-events-none absolute bottom-0 right-10 h-80 w-80 rounded-full bg-orange-600/12 blur-[110px]" />
 
       <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
-        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
+        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
           {/* Left Copy */}
           <div className="lg:col-span-7 space-y-6 animate-fade-up">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -41,7 +41,7 @@ export function HeroSection() {
               </span>
             </div>
 
-            <h1 className="font-serif text-4xl font-bold leading-[1.1] tracking-tight text-[#faf6f0] sm:text-5xl lg:text-6xl">
+            <h1 className="font-serif text-3xl font-bold leading-[1.15] tracking-tight text-[#faf6f0] min-[400px]:text-4xl sm:text-5xl lg:text-6xl">
               Crafted with{" "}
               <span className="bg-gradient-to-r from-amber-300 via-amber-400 to-orange-500 bg-clip-text text-transparent">
                 Royal Spice
@@ -78,23 +78,23 @@ export function HeroSection() {
             </div>
 
             {/* Trust Stats */}
-            <div className="grid grid-cols-3 gap-4 border-t border-white/10 pt-6 max-w-lg">
+            <div className="grid max-w-lg grid-cols-3 gap-3 border-t border-white/10 pt-6 sm:gap-4">
               <div>
-                <div className="flex items-center gap-1 text-lg font-bold text-[#faf6f0] sm:text-xl">
+                <div className="flex items-center gap-1 text-base font-bold text-[#faf6f0] sm:text-xl">
                   <Clock className="h-4 w-4 text-amber-400" />
                   <span>30 min</span>
                 </div>
                 <p className="mt-0.5 text-xs text-[#9b8c7a]">Avg. Dhaka Delivery</p>
               </div>
               <div>
-                <div className="flex items-center gap-1 text-lg font-bold text-[#faf6f0] sm:text-xl">
+                <div className="flex items-center gap-1 text-base font-bold text-[#faf6f0] sm:text-xl">
                   <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
                   <span>4.9 / 5</span>
                 </div>
                 <p className="mt-0.5 text-xs text-[#9b8c7a]">2,400+ Reviews</p>
               </div>
               <div>
-                <div className="flex items-center gap-1 text-lg font-bold text-[#faf6f0] sm:text-xl">
+                <div className="flex items-center gap-1 text-base font-bold text-[#faf6f0] sm:text-xl">
                   <Flame className="h-4 w-4 text-orange-400" />
                   <span>৳60</span>
                 </div>
@@ -116,7 +116,7 @@ export function HeroSection() {
                   <FoodImage
                     src={featured.image}
                     alt={featured.name}
-                    className="h-80 w-full sm:h-96"
+                    className="h-72 w-full sm:h-96"
                     imgClassName="transition-transform duration-700 group-hover:scale-105"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#0f0c09] via-[#0f0c09]/35 to-transparent" />

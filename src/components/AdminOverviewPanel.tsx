@@ -15,6 +15,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { useCafe } from "@/context/CafeContext";
+import { computeFinancials } from "@/lib/finance";
 import { cn, formatBDT } from "@/lib/utils";
 import type { DishCategory } from "@/types";
 
@@ -26,26 +27,23 @@ export function AdminOverviewPanel({ onNavigateTab }: AdminOverviewPanelProps) {
   const { orders, menuItems, employees, expenses } = useCafe();
 
   const metrics = useMemo(() => {
-    const grossRevenue = orders.reduce((s, o) => s + o.pricing.total, 0);
-    const subtotalSales = orders.reduce((s, o) => s + o.pricing.subtotal, 0);
-    const vatCollected = orders.reduce((s, o) => s + o.pricing.vat, 0);
-    const deliveryCollected = orders.reduce(
-      (s, o) => s + o.pricing.deliveryCharge,
-      0
-    );
+    // One shared definition of income/expenses keeps this tab and the
+    // Profit & Loss tab in agreement (income = Completed orders only).
+    const fin = computeFinancials(orders, employees, expenses);
+    const completedOrders = orders.filter((o) => o.status === "Completed");
+    const grossRevenue = fin.totalIncome;
+    const subtotalSales = fin.foodSales;
+    const vatCollected = fin.vatCollected;
+    const deliveryCollected = fin.deliveryCollected;
 
-    const totalPayroll = employees.reduce((s, e) => s + e.monthlySalary, 0);
-    const paidPayroll = employees
-      .filter((e) => e.salaryStatus === "Paid")
-      .reduce((s, e) => s + e.monthlySalary, 0);
-    const unpaidPayroll = totalPayroll - paidPayroll;
-    const unpaidCount = employees.filter(
-      (e) => e.salaryStatus === "Unpaid"
-    ).length;
+    const totalPayroll = fin.totalSalaries;
+    const paidPayroll = fin.paidSalaries;
+    const unpaidPayroll = fin.pendingSalaries;
+    const unpaidCount = fin.pendingSalaryCount;
 
-    const totalExpenses = expenses.reduce((s, e) => s + e.amount, 0);
-    const totalOutflow = totalExpenses + paidPayroll;
-    const netPosition = grossRevenue - totalOutflow;
+    const totalExpenses = fin.operationalExpenses;
+    const totalOutflow = fin.totalExpenses;
+    const netPosition = fin.netProfit;
 
     const categorySales: Record<DishCategory, number> = {
       "Biryani & Platters": 0,
@@ -54,7 +52,7 @@ export function AdminOverviewPanel({ onNavigateTab }: AdminOverviewPanelProps) {
       Beverages: 0,
     };
 
-    for (const order of orders) {
+    for (const order of completedOrders) {
       for (const item of order.items) {
         const cat = item.menuItem.category;
         categorySales[cat] = (categorySales[cat] ?? 0) + item.lineTotal;
@@ -62,13 +60,13 @@ export function AdminOverviewPanel({ onNavigateTab }: AdminOverviewPanelProps) {
     }
 
     const paymentSales = {
-      mfs: orders
+      mfs: completedOrders
         .filter((o) => o.payment.method === "mfs")
         .reduce((s, o) => s + o.pricing.total, 0),
-      card: orders
+      card: completedOrders
         .filter((o) => o.payment.method === "card")
         .reduce((s, o) => s + o.pricing.total, 0),
-      cod: orders
+      cod: completedOrders
         .filter((o) => o.payment.method === "cod")
         .reduce((s, o) => s + o.pricing.total, 0),
     };
@@ -109,7 +107,7 @@ export function AdminOverviewPanel({ onNavigateTab }: AdminOverviewPanelProps) {
         <div className="warm-card rounded-2xl p-5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-[#9e8f7d]">
-              Total Business (Sales)
+              Total Income
             </span>
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
               <TrendingUp className="h-4.5 w-4.5" />
@@ -119,7 +117,8 @@ export function AdminOverviewPanel({ onNavigateTab }: AdminOverviewPanelProps) {
             {formatBDT(metrics.grossRevenue)}
           </p>
           <p className="mt-1 text-xs text-[#8a7c6b]">
-            {orders.length} orders • Food {formatBDT(metrics.subtotalSales)}
+            {orders.filter((o) => o.status === "Completed").length} completed orders •
+            Food {formatBDT(metrics.subtotalSales)}
           </p>
         </div>
 
@@ -194,11 +193,11 @@ export function AdminOverviewPanel({ onNavigateTab }: AdminOverviewPanelProps) {
           <div>
             <h2 className="flex items-center gap-2 font-serif text-xl font-bold text-[#faf6f0]">
               <Wallet className="h-5 w-5 text-amber-400" />
-              Monthly Cashflow Summary
+              Profit &amp; Loss snapshot
             </h2>
             <p className="mt-1 text-xs text-[#9e8f7d]">
-              Live calculation from recorded order sales minus paid salaries and
-              operating expenses.
+              Completed-order income minus all staff salaries and operating
+              expenses.
             </p>
           </div>
           <div
@@ -216,7 +215,7 @@ export function AdminOverviewPanel({ onNavigateTab }: AdminOverviewPanelProps) {
             )}
             <div>
               <span className="block text-[10px] font-semibold uppercase tracking-wider opacity-80">
-                Net Cashflow (Sales − Outflow)
+                {metrics.netPosition >= 0 ? "Net profit" : "Net loss"}
               </span>
               <span className="text-lg font-extrabold">
                 {metrics.netPosition >= 0 ? "+" : "−"}
@@ -251,7 +250,7 @@ export function AdminOverviewPanel({ onNavigateTab }: AdminOverviewPanelProps) {
           </div>
           <div className="rounded-xl border border-white/8 bg-[#120e0a] p-3.5">
             <span className="block text-[11px] text-[#9e8f7d]">
-              Paid Salaries + Expenses
+              Salaries + Expenses
             </span>
             <span className="mt-1 block text-base font-bold text-rose-300">
               {formatBDT(metrics.totalOutflow)}
@@ -449,7 +448,7 @@ export function AdminOverviewPanel({ onNavigateTab }: AdminOverviewPanelProps) {
           ) : (
             <div className="mt-4 space-y-2.5">
               {employees
-                .filter((e) => e.salaryStatus === "Unpaid")
+                .filter((e) => e.salaryStatus === "Pending")
                 .slice(0, 4)
                 .map((emp) => (
                   <div

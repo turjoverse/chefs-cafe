@@ -50,7 +50,7 @@ export interface AuthSession {
 }
 
 export type EmployeeShift = "Morning" | "Evening" | "Full Day";
-export type SalaryStatus = "Paid" | "Unpaid";
+export type SalaryStatus = "Paid" | "Pending";
 
 export interface Employee {
   id: string;
@@ -72,6 +72,8 @@ export type ExpenseCategory =
   | "Maintenance"
   | "Other";
 
+export type ExpensePeriod = "Daily" | "Monthly";
+
 export interface Expense {
   id: string;
   title: string;
@@ -79,6 +81,8 @@ export interface Expense {
   amount: number;
   date: string;
   note?: string;
+  /** Optional: whether this is a recurring daily or monthly cost. */
+  period?: ExpensePeriod;
 }
 
 export interface CartItem {

@@ -20,7 +20,7 @@ export function FoodCard({ item, onSelect }: FoodCardProps) {
       )}
     >
       {/* Image */}
-      <div className="relative h-52 w-full overflow-hidden">
+      <div className="relative h-48 w-full overflow-hidden sm:h-52">
         <FoodImage
           src={item.image}
           alt={item.name}
@@ -72,7 +72,7 @@ export function FoodCard({ item, onSelect }: FoodCardProps) {
       </div>
 
       {/* Content */}
-      <div className="flex flex-1 flex-col p-4 sm:p-5">
+      <div className="flex flex-1 flex-col p-4 sm:p-5 xl:p-4">
         <div className="flex items-start justify-between gap-2">
           <h3 className="font-serif text-lg font-bold leading-snug text-[#faf6f0] group-hover:text-amber-300 transition-colors">
             {item.name}
@@ -102,7 +102,7 @@ export function FoodCard({ item, onSelect }: FoodCardProps) {
             disabled={!item.inStock}
             onClick={() => onSelect(item)}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-bold transition-all",
+              "inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-bold transition-all",
               item.inStock
                 ? "amber-glow-btn text-[#120d08] cursor-pointer"
                 : "cursor-not-allowed border border-white/10 bg-white/5 text-[#7c6f60]"

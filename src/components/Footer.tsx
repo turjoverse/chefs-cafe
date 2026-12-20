@@ -104,8 +104,8 @@ export function Footer() {
           <div className="flex items-center gap-4">
             <span className="hidden sm:inline">Demo Restaurant Management System</span>
             <Link
-              href="/admin"
-              className="inline-flex items-center gap-1.5 text-[#6e6050] hover:text-amber-300 transition-colors"
+              href="/login"
+              className="inline-flex min-h-11 items-center gap-1.5 px-1 text-[#6e6050] hover:text-amber-300 transition-colors"
               aria-label="Staff and Admin Portal Login"
             >
               <Lock className="h-3 w-3" />

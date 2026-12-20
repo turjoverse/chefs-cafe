@@ -21,7 +21,15 @@ import {
   ORDER_STEPS,
 } from "@/lib/utils";
 
-type FilterStatus = "All" | OrderStatus;
+type FilterStatus = "All" | "Active" | OrderStatus;
+
+interface AdminOrderPanelProps {
+  /**
+   * "staff" is the kitchen view: no prices, no payment references, FIFO queue.
+   * "admin" keeps full order financials.
+   */
+  variant?: "admin" | "staff";
+}
 
 const STATUS_BADGE_STYLE: Record<OrderStatus, string> = {
   "Order Placed": "border-sky-500/35 bg-sky-500/12 text-sky-300",
@@ -31,17 +39,36 @@ const STATUS_BADGE_STYLE: Record<OrderStatus, string> = {
   Completed: "border-emerald-500/35 bg-emerald-500/12 text-emerald-300",
 };
 
-export function AdminOrderPanel() {
+export function AdminOrderPanel({ variant = "admin" }: AdminOrderPanelProps) {
   const { orders, updateOrderStatus } = useCafe();
-  const [filter, setFilter] = useState<FilterStatus>("All");
+  const isStaffView = variant === "staff";
+  const showMoney = !isStaffView;
+  const [filter, setFilter] = useState<FilterStatus>(
+    isStaffView ? "Active" : "All"
+  );
 
   const filteredOrders = useMemo(() => {
-    if (filter === "All") return orders;
-    return orders.filter((o) => o.status === filter);
-  }, [orders, filter]);
+    let list = orders;
+    if (filter === "Active") {
+      list = orders.filter((o) => o.status !== "Completed");
+    } else if (filter !== "All") {
+      list = orders.filter((o) => o.status === filter);
+    }
+    if (isStaffView) {
+      // Kitchen queue: oldest first, except the Completed history.
+      const dir = filter === "Completed" ? -1 : 1;
+      return [...list].sort(
+        (a, b) => dir * (Date.parse(a.createdAt) - Date.parse(b.createdAt))
+      );
+    }
+    return list;
+  }, [orders, filter, isStaffView]);
 
   const counts = useMemo(() => {
-    const map: Record<string, number> = { All: orders.length };
+    const map: Record<string, number> = {
+      All: orders.length,
+      Active: orders.filter((o) => o.status !== "Completed").length,
+    };
     for (const step of ORDER_STEPS) {
       map[step.status] = orders.filter((o) => o.status === step.status).length;
     }
@@ -51,17 +78,23 @@ export function AdminOrderPanel() {
   return (
     <div className="space-y-5">
       {/* Status Filter Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-        {(["All", ...ORDER_STEPS.map((s) => s.status)] as FilterStatus[]).map(
+      <div
+        className="-mx-4 flex snap-x items-center gap-2 overflow-x-auto px-4 pb-1 no-scrollbar sm:mx-0 sm:px-0"
+        role="tablist"
+        aria-label="Filter orders by status"
+      >
+        {(["Active", "All", ...ORDER_STEPS.map((s) => s.status)] as FilterStatus[]).map(
           (status) => {
             const active = filter === status;
             return (
               <button
                 key={status}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => setFilter(status)}
                 className={cn(
-                  "flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer",
+                  "flex shrink-0 snap-start items-center gap-2 rounded-full border px-4 py-2.5 text-xs font-semibold transition-all cursor-pointer",
                   active
                     ? "border-amber-400/60 bg-amber-500 text-[#120d08]"
                     : "border-white/10 bg-[#1a140f] text-[#c7b8a5] hover:border-amber-500/35"
@@ -90,7 +123,9 @@ export function AdminOrderPanel() {
             No orders in this status
           </p>
           <p className="mt-1 text-xs text-[#9e8f7d]">
-            Switch filters or place a new order from the customer menu.
+            {isStaffView
+              ? "New customer orders will appear here automatically."
+              : "Switch filters or place a new order from the customer menu."}
           </p>
         </div>
       ) : (
@@ -121,13 +156,15 @@ export function AdminOrderPanel() {
                         <Clock className="h-3.5 w-3.5" />
                         {formatRelativeTime(order.createdAt)}
                       </span>
-                      <Link
-                        href={`/track?id=${encodeURIComponent(order.id)}`}
-                        className="inline-flex items-center gap-1 rounded-full bg-white/6 px-2.5 py-0.5 text-[11px] font-medium text-amber-200 hover:bg-amber-500/20 transition-colors"
-                      >
-                        <span>Track View</span>
-                        <ExternalLink className="h-3 w-3" />
-                      </Link>
+                      {showMoney && (
+                        <Link
+                          href={`/track?id=${encodeURIComponent(order.id)}`}
+                          className="inline-flex items-center gap-1 rounded-full bg-white/6 px-2.5 py-1 text-[11px] font-medium text-amber-200 hover:bg-amber-500/20 transition-colors"
+                        >
+                          <span>Track View</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </Link>
+                      )}
                     </div>
 
                     {/* Customer Details */}
@@ -168,14 +205,16 @@ export function AdminOrderPanel() {
                               </span>
                             )}
                             {item.note && (
-                              <p className="mt-0.5 text-[11px] italic text-amber-200/75">
-                                Note: &ldquo;{item.note}&rdquo;
+                              <p className="mt-1 rounded-md border border-amber-500/25 bg-amber-500/10 px-2 py-1 text-[11px] font-medium text-amber-200">
+                                Cooking note: &ldquo;{item.note}&rdquo;
                               </p>
                             )}
                           </div>
-                          <span className="shrink-0 font-semibold text-[#e6dacb]">
-                            {formatBDT(item.lineTotal)}
-                          </span>
+                          {showMoney && (
+                            <span className="shrink-0 font-semibold text-[#e6dacb]">
+                              {formatBDT(item.lineTotal)}
+                            </span>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -183,14 +222,16 @@ export function AdminOrderPanel() {
 
                   {/* Right Action Column */}
                   <div className="flex flex-col gap-3 border-t border-white/8 pt-3 lg:w-64 lg:shrink-0 lg:border-t-0 lg:border-l lg:pl-5 lg:pt-0">
-                    <div className="flex items-center justify-between lg:block">
-                      <span className="text-[11px] uppercase tracking-wider text-[#8a7c6b]">
-                        Order Total (incl. VAT &amp; Delivery)
-                      </span>
-                      <p className="text-2xl font-bold text-amber-400">
-                        {formatBDT(order.pricing.total)}
-                      </p>
-                    </div>
+                    {showMoney && (
+                      <div className="flex items-center justify-between lg:block">
+                        <span className="text-[11px] text-[#8a7c6b]">
+                          Order total (incl. VAT &amp; delivery)
+                        </span>
+                        <p className="text-2xl font-bold text-amber-400">
+                          {formatBDT(order.pricing.total)}
+                        </p>
+                      </div>
+                    )}
 
                     <div className="rounded-lg bg-white/5 px-3 py-2 text-[11px] text-[#c7b8a5]">
                       <div className="flex items-center justify-between gap-2">
@@ -208,12 +249,12 @@ export function AdminOrderPanel() {
                           {order.payment.status}
                         </span>
                       </div>
-                      {order.payment.trxId && (
+                      {showMoney && order.payment.trxId && (
                         <p className="mt-0.5 font-mono text-[10px] text-pink-300">
                           TrxID: {order.payment.trxId}
                         </p>
                       )}
-                      {order.payment.cardLast4 && (
+                      {showMoney && order.payment.cardLast4 && (
                         <p className="mt-0.5 font-mono text-[10px] text-sky-300">
                           Card •••• {order.payment.cardLast4}
                         </p>
@@ -224,9 +265,9 @@ export function AdminOrderPanel() {
                     <div className="space-y-2">
                       <label
                         htmlFor={`status-${order.id}`}
-                        className="block text-[10px] font-semibold uppercase tracking-wider text-[#9e8f7d]"
+                        className="block text-[11px] font-semibold text-[#9e8f7d]"
                       >
-                        Update Kitchen Status
+                        Update kitchen status
                       </label>
                       <select
                         id={`status-${order.id}`}
@@ -237,7 +278,7 @@ export function AdminOrderPanel() {
                             e.target.value as OrderStatus
                           )
                         }
-                        className="w-full rounded-xl border border-amber-500/30 bg-[#1a140f] px-3 py-2 text-xs font-semibold text-[#faf6f0] focus:border-amber-400 focus:outline-none"
+                        className="w-full rounded-xl border border-amber-500/30 bg-[#1a140f] px-3 py-3 text-sm font-semibold text-[#faf6f0] focus:border-amber-400 focus:outline-none"
                       >
                         {ORDER_STEPS.map((step) => (
                           <option key={step.status} value={step.status}>
@@ -250,7 +291,7 @@ export function AdminOrderPanel() {
                         <button
                           type="button"
                           onClick={() => updateOrderStatus(order.id, nextStatus)}
-                          className="amber-glow-btn flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-[#120d08] cursor-pointer"
+                          className="amber-glow-btn flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-3 text-sm font-bold text-[#120d08] cursor-pointer"
                         >
                           <span className="truncate">Mark: {nextStatus}</span>
                           <ArrowRight className="h-3.5 w-3.5 shrink-0 stroke-[2.5]" />

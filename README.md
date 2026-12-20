@@ -21,12 +21,31 @@ Designed to deploy out-of-the-box on **Vercel** with zero API keys required — 
   - Visual 4-step progress tracker: `Order Placed` → `Preparing in Kitchen` → `Ready / Out for Delivery` → `Completed`.
   - Automatically syncs across browser tabs when updated from the Admin Dashboard.
 
-- **Admin / Kitchen Dashboard (`/admin`)**
-  - KPI overview: Total Orders, Total Revenue (`৳`), Active Orders, and In-Stock Menu Items.
-  - Instant order status dropdown & one-click advance button.
-  - "Add New Menu Item" form with quick Unsplash image presets.
-  - One-click **In Stock / Out of Stock** toggle that immediately updates the customer menu.
-  - Reset Demo Data action to restore the default catalog and sample orders.
+- **Responsive everywhere** — Mobile (320–640px), Tablet (641–1024px), Desktop (1025px+)
+  - Menu grid: 1 → 2 → 3 → 4 columns, horizontally scrollable category pills, slide-over navigation drawer on mobile/tablet.
+  - Modals are bottom sheets on phones; tables become cards on mobile and scrollable tables on tablet/desktop.
+  - Every button, select and input has a ≥44px touch target and 16px text on phones (no iOS zoom).
+
+- **Staff Portal (`/login`, `/staff`, `/admin`)**
+  - Customers never see staff links in the navbar. A subtle **Staff Portal** link lives in the footer.
+  - Demo auth uses React Context + LocalStorage. `/staff` and `/admin` are guarded; signed-out users go to `/login`.
+  - **Kitchen Staff** (`/staff`): live orders queue (oldest first), cooking notes, and status updates
+    (`Order Placed` → `Preparing in Kitchen` → `Ready / Out for Delivery` → `Completed`). No prices, revenue, salaries, expenses or menu editing.
+    Opening `/admin` redirects back to `/staff` with an **Access Denied** toast.
+  - **Admin / Owner** (`/admin`): everything staff can do, plus menu management (add / edit / delete, In Stock / Out of Stock),
+    staff salaries (add / edit / delete, Paid / Pending) and operational expenses (rent, ingredients/grocery, utility bills, delivery/packaging).
+  - **Profit & Loss** tab: Total Income (completed orders), Total Expenses (salaries + operational), Net Profit / Loss
+    (green / red) with a live breakdown chart, all in BDT (`৳`).
+
+### Demo credentials
+
+| Role | Email | Password | Lands on |
+| --- | --- | --- | --- |
+| Kitchen Staff | `staff@chefscafe.com` | `staff123` | `/staff` |
+| Admin / Owner | `admin@chefscafe.com` | `admin123` | `/admin` |
+
+> These credentials live in the client bundle and are for demos only. Replace them with a real backend session
+> (and server-side role checks) before using this for a real cafe.
 
 ## Getting Started
 

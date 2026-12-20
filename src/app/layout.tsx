@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { CafeProvider } from "@/context/CafeContext";
@@ -20,6 +20,13 @@ export const metadata: Metadata = {
   title: "Chefs Cafe | Authentic Beef-Free Kitchen & Restaurant Management",
   description:
     "Order royal Mutton Kacchi Biryani, Chicken platters, burgers, BBQ Chicken Pizza, and chilled drinks across Dhaka. Live order tracking & kitchen admin dashboard.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#0f0c09",
 };
 
 export default function RootLayout({

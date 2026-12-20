@@ -206,7 +206,7 @@ function CartDrawerContent() {
       />
 
       {/* Drawer */}
-      <aside className="animate-slide-in-right relative flex h-full w-full max-w-md flex-col border-l border-amber-500/20 bg-[#140f0b] shadow-2xl">
+      <aside className="animate-slide-in-right relative flex h-dvh w-full max-w-md flex-col border-l border-amber-500/20 bg-[#140f0b] shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
           <div className="flex items-center gap-2.5">
@@ -217,7 +217,7 @@ function CartDrawerContent() {
                   setStep("cart");
                   setError(null);
                 }}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 text-[#f3eadf] hover:bg-white/10 transition-colors"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-white/10 text-[#f3eadf] hover:bg-white/10 transition-colors"
                 aria-label="Back to cart"
               >
                 <ArrowLeft className="h-4 w-4" />
@@ -242,7 +242,7 @@ function CartDrawerContent() {
           <button
             type="button"
             onClick={closeCart}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-[#a89a89] hover:bg-white/10 hover:text-[#faf6f0] transition-colors"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-[#a89a89] hover:bg-white/10 hover:text-[#faf6f0] transition-colors"
             aria-label="Close cart drawer"
           >
             <X className="h-5 w-5" />
@@ -293,7 +293,7 @@ function CartDrawerContent() {
                         <button
                           type="button"
                           onClick={() => removeFromCart(item.cartItemId)}
-                          className="text-[#8a7c6b] hover:text-rose-400 transition-colors p-0.5"
+                          className="-m-2 flex h-11 w-11 shrink-0 items-center justify-center text-[#8a7c6b] hover:text-rose-400 transition-colors"
                           aria-label={`Remove ${item.menuItem.name}`}
                         >
                           <Trash2 className="h-4 w-4" />
@@ -330,18 +330,18 @@ function CartDrawerContent() {
                           <button
                             type="button"
                             onClick={() => updateCartQuantity(item.cartItemId, -1)}
-                            className="flex h-6 w-6 items-center justify-center rounded-full text-[#e8dccd] hover:bg-white/10"
+                            className="flex h-10 w-10 items-center justify-center rounded-full text-[#e8dccd] hover:bg-white/10"
                             aria-label="Decrease item quantity"
                           >
                             <Minus className="h-3 w-3" />
                           </button>
-                          <span className="w-6 text-center text-xs font-bold text-[#faf6f0]">
+                          <span className="w-7 text-center text-sm font-bold text-[#faf6f0]">
                             {item.quantity}
                           </span>
                           <button
                             type="button"
                             onClick={() => updateCartQuantity(item.cartItemId, 1)}
-                            className="flex h-6 w-6 items-center justify-center rounded-full text-[#e8dccd] hover:bg-white/10"
+                            className="flex h-10 w-10 items-center justify-center rounded-full text-[#e8dccd] hover:bg-white/10"
                             aria-label="Increase item quantity"
                           >
                             <Plus className="h-3 w-3" />
@@ -359,7 +359,7 @@ function CartDrawerContent() {
             </div>
 
             {/* Pricing Breakdown + Next Step */}
-            <div className="border-t border-white/10 bg-[#100c09] px-5 py-4 space-y-4">
+            <div className="border-t border-white/10 bg-[#100c09] px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-4">
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between text-[#b9ab99]">
                   <span>Subtotal</span>
@@ -384,7 +384,7 @@ function CartDrawerContent() {
               <button
                 type="button"
                 onClick={() => setStep("checkout")}
-                className="amber-glow-btn flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-sm font-bold text-[#120d08] cursor-pointer"
+                className="amber-glow-btn flex min-h-12 w-full items-center justify-center gap-2 rounded-full py-3.5 text-sm font-bold text-[#120d08] cursor-pointer"
               >
                 <span>Proceed to Checkout</span>
                 <ArrowRight className="h-4 w-4 stroke-[2.5]" />
@@ -409,7 +409,7 @@ function CartDrawerContent() {
                     handleDemoFill();
                     showToast("Demo details filled", "info");
                   }}
-                  className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-3 py-1 text-[11px] font-bold text-amber-300 hover:bg-amber-500/30 transition-colors"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-full bg-amber-500/20 px-4 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/30 transition-colors"
                 >
                   <Sparkles className="h-3 w-3" />
                   Auto-Fill Demo
@@ -675,7 +675,7 @@ function CartDrawerContent() {
               </div>
               <button
                 type="submit"
-                className="amber-glow-btn flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-sm font-bold text-[#120d08] cursor-pointer"
+                className="amber-glow-btn flex min-h-12 w-full items-center justify-center gap-2 rounded-full py-3.5 text-sm font-bold text-[#120d08] cursor-pointer"
               >
                 <CheckCircle2 className="h-4 w-4 stroke-[2.5]" />
                 <span>Place Order • {formatBDT(cartPricing.total)}</span>
