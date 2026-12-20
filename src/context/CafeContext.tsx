@@ -1,0 +1,842 @@
+"use client";
+
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import type {
+  Addon,
+  AuthSession,
+  CartItem,
+  CustomerDetails,
+  Employee,
+  Expense,
+  MenuItem,
+  Order,
+  OrderStatus,
+  PaymentDetails,
+  ToastMessage,
+} from "@/types";
+import {
+  createInitialOrders,
+  INITIAL_EMPLOYEES,
+  INITIAL_EXPENSES,
+  INITIAL_MENU_ITEMS,
+  STAFF_ACCOUNTS,
+} from "@/data/initialData";
+import {
+  calculateOrderPricing,
+  calculateUnitTotal,
+  generateOrderId,
+  getCartSignature,
+} from "@/lib/utils";
+
+const STORAGE_KEYS = {
+  MENU: "chefs_cafe_menu_v1",
+  CART: "chefs_cafe_cart_v1",
+  ORDERS: "chefs_cafe_orders_v1",
+  LAST_ORDER_ID: "chefs_cafe_last_order_id_v1",
+  EMPLOYEES: "chefs_cafe_employees_v1",
+  EXPENSES: "chefs_cafe_expenses_v1",
+  AUTH_SESSION: "chefs_cafe_auth_session_v1",
+} as const;
+
+interface CafeContextValue {
+  menuItems: MenuItem[];
+  cart: CartItem[];
+  orders: Order[];
+  employees: Employee[];
+  expenses: Expense[];
+  authSession: AuthSession | null;
+  lastOrderId: string | null;
+  isHydrated: boolean;
+  isCartOpen: boolean;
+  selectedItemForModal: MenuItem | null;
+  toasts: ToastMessage[];
+  cartCount: number;
+  cartSubtotal: number;
+  cartPricing: ReturnType<typeof calculateOrderPricing>;
+  openCart: () => void;
+  closeCart: () => void;
+  setSelectedItemForModal: (item: MenuItem | null) => void;
+  addToCart: (
+    menuItem: MenuItem,
+    quantity: number,
+    addons: Addon[],
+    note: string
+  ) => void;
+  updateCartQuantity: (cartItemId: string, delta: number) => void;
+  removeFromCart: (cartItemId: string) => void;
+  clearCart: () => void;
+  placeOrder: (customer: CustomerDetails, payment: PaymentDetails) => Order;
+  updateOrderStatus: (orderId: string, status: OrderStatus) => void;
+  addMenuItem: (item: Omit<MenuItem, "id" | "inStock">) => MenuItem;
+  toggleMenuItemStock: (itemId: string) => void;
+  adjustMenuItemStock: (itemId: string, delta: number) => void;
+  setMenuItemStockQty: (itemId: string, qty: number) => void;
+  deleteMenuItem: (itemId: string) => void;
+  addEmployee: (emp: Omit<Employee, "id">) => Employee;
+  toggleEmployeeSalaryStatus: (employeeId: string) => void;
+  updateEmployeeSalary: (employeeId: string, monthlySalary: number) => void;
+  deleteEmployee: (employeeId: string) => void;
+  addExpense: (exp: Omit<Expense, "id">) => Expense;
+  deleteExpense: (expenseId: string) => void;
+  loginStaff: (
+    id: string,
+    password: string
+  ) => { ok: boolean; error?: string; session?: AuthSession };
+  logoutStaff: () => void;
+  resetDemoData: () => void;
+  showToast: (
+    title: string,
+    type?: ToastMessage["type"],
+    description?: string
+  ) => void;
+  dismissToast: (id: string) => void;
+}
+
+const CafeContext = createContext<CafeContextValue | undefined>(undefined);
+
+function safeReadStorage<T>(key: string, fallback: T): T {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function normalizeMenuItem(item: MenuItem): MenuItem {
+  const defaultItem = INITIAL_MENU_ITEMS.find((d) => d.id === item.id);
+  const stockQty =
+    typeof item.stockQty === "number" && !Number.isNaN(item.stockQty)
+      ? Math.max(0, Math.round(item.stockQty))
+      : item.inStock
+      ? defaultItem?.stockQty ?? 15
+      : 0;
+  return {
+    ...item,
+    stockQty,
+    lowStockThreshold:
+      typeof item.lowStockThreshold === "number"
+        ? item.lowStockThreshold
+        : defaultItem?.lowStockThreshold ?? 8,
+  };
+}
+
+export function CafeProvider({ children }: { children: React.ReactNode }) {
+  const [menuItems, setMenuItems] = useState<MenuItem[]>(INITIAL_MENU_ITEMS);
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [employees, setEmployees] = useState<Employee[]>(INITIAL_EMPLOYEES);
+  const [expenses, setExpenses] = useState<Expense[]>(INITIAL_EXPENSES);
+  const [authSession, setAuthSession] = useState<AuthSession | null>(null);
+  const [lastOrderId, setLastOrderId] = useState<string | null>(null);
+  const [isHydrated, setIsHydrated] = useState(false);
+
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [selectedItemForModal, setSelectedItemForModal] =
+    useState<MenuItem | null>(null);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  // Hydrate from localStorage on client mount
+  useEffect(() => {
+    queueMicrotask(() => {
+      const storedMenu = safeReadStorage<MenuItem[] | null>(
+        STORAGE_KEYS.MENU,
+        null
+      );
+      const storedCart = safeReadStorage<CartItem[]>(STORAGE_KEYS.CART, []);
+      const storedOrders = safeReadStorage<Order[] | null>(
+        STORAGE_KEYS.ORDERS,
+        null
+      );
+      const storedEmployees = safeReadStorage<Employee[] | null>(
+        STORAGE_KEYS.EMPLOYEES,
+        null
+      );
+      const storedExpenses = safeReadStorage<Expense[] | null>(
+        STORAGE_KEYS.EXPENSES,
+        null
+      );
+      const storedAuth = safeReadStorage<AuthSession | null>(
+        STORAGE_KEYS.AUTH_SESSION,
+        null
+      );
+      const storedLastId = safeReadStorage<string | null>(
+        STORAGE_KEYS.LAST_ORDER_ID,
+        null
+      );
+
+      if (storedMenu && Array.isArray(storedMenu) && storedMenu.length > 0) {
+        setMenuItems(storedMenu.map(normalizeMenuItem));
+      } else {
+        setMenuItems(INITIAL_MENU_ITEMS);
+        window.localStorage.setItem(
+          STORAGE_KEYS.MENU,
+          JSON.stringify(INITIAL_MENU_ITEMS)
+        );
+      }
+
+      setCart(Array.isArray(storedCart) ? storedCart : []);
+
+      if (
+        storedOrders &&
+        Array.isArray(storedOrders) &&
+        storedOrders.length > 0
+      ) {
+        setOrders(storedOrders);
+      } else {
+        const defaults = createInitialOrders();
+        setOrders(defaults);
+        window.localStorage.setItem(
+          STORAGE_KEYS.ORDERS,
+          JSON.stringify(defaults)
+        );
+      }
+
+      if (
+        storedEmployees &&
+        Array.isArray(storedEmployees) &&
+        storedEmployees.length > 0
+      ) {
+        setEmployees(storedEmployees);
+      } else {
+        setEmployees(INITIAL_EMPLOYEES);
+        window.localStorage.setItem(
+          STORAGE_KEYS.EMPLOYEES,
+          JSON.stringify(INITIAL_EMPLOYEES)
+        );
+      }
+
+      if (storedExpenses && Array.isArray(storedExpenses)) {
+        setExpenses(storedExpenses);
+      } else {
+        setExpenses(INITIAL_EXPENSES);
+        window.localStorage.setItem(
+          STORAGE_KEYS.EXPENSES,
+          JSON.stringify(INITIAL_EXPENSES)
+        );
+      }
+
+      setAuthSession(storedAuth);
+      setLastOrderId(storedLastId);
+      setIsHydrated(true);
+    });
+  }, []);
+
+  // Cross-tab synchronization for live Order Tracking <-> Admin Dashboard updates
+  useEffect(() => {
+    const handleStorageChange = (e: StorageEvent) => {
+      try {
+        if (e.key === STORAGE_KEYS.ORDERS && e.newValue) {
+          setOrders(JSON.parse(e.newValue) as Order[]);
+        } else if (e.key === STORAGE_KEYS.MENU && e.newValue) {
+          setMenuItems((JSON.parse(e.newValue) as MenuItem[]).map(normalizeMenuItem));
+        } else if (e.key === STORAGE_KEYS.CART && e.newValue) {
+          setCart(JSON.parse(e.newValue) as CartItem[]);
+        } else if (e.key === STORAGE_KEYS.EMPLOYEES && e.newValue) {
+          setEmployees(JSON.parse(e.newValue) as Employee[]);
+        } else if (e.key === STORAGE_KEYS.EXPENSES && e.newValue) {
+          setExpenses(JSON.parse(e.newValue) as Expense[]);
+        } else if (e.key === STORAGE_KEYS.AUTH_SESSION) {
+          setAuthSession(
+            e.newValue ? (JSON.parse(e.newValue) as AuthSession) : null
+          );
+        } else if (e.key === STORAGE_KEYS.LAST_ORDER_ID && e.newValue) {
+          setLastOrderId(JSON.parse(e.newValue) as string | null);
+        }
+      } catch {
+        // Ignore malformed storage events
+      }
+    };
+
+    window.addEventListener("storage", handleStorageChange);
+    return () => window.removeEventListener("storage", handleStorageChange);
+  }, []);
+
+  // Persist changes to localStorage
+  useEffect(() => {
+    if (!isHydrated) return;
+    window.localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems));
+  }, [menuItems, isHydrated]);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    window.localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(cart));
+  }, [cart, isHydrated]);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    window.localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders));
+  }, [orders, isHydrated]);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    window.localStorage.setItem(
+      STORAGE_KEYS.EMPLOYEES,
+      JSON.stringify(employees)
+    );
+  }, [employees, isHydrated]);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    window.localStorage.setItem(STORAGE_KEYS.EXPENSES, JSON.stringify(expenses));
+  }, [expenses, isHydrated]);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    if (authSession) {
+      window.localStorage.setItem(
+        STORAGE_KEYS.AUTH_SESSION,
+        JSON.stringify(authSession)
+      );
+    } else {
+      window.localStorage.removeItem(STORAGE_KEYS.AUTH_SESSION);
+    }
+  }, [authSession, isHydrated]);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    window.localStorage.setItem(
+      STORAGE_KEYS.LAST_ORDER_ID,
+      JSON.stringify(lastOrderId)
+    );
+  }, [lastOrderId, isHydrated]);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const showToast = useCallback(
+    (
+      title: string,
+      type: ToastMessage["type"] = "success",
+      description?: string
+    ) => {
+      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setToasts((prev) => [...prev.slice(-2), { id, title, description, type }]);
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 3600);
+    },
+    []
+  );
+
+  const openCart = useCallback(() => setIsCartOpen(true), []);
+  const closeCart = useCallback(() => setIsCartOpen(false), []);
+
+  const addToCart = useCallback(
+    (menuItem: MenuItem, quantity: number, addons: Addon[], note: string) => {
+      const trimmedNote = note.trim();
+      const unitTotal = calculateUnitTotal(menuItem.price, addons);
+      const signature = getCartSignature(menuItem.id, addons, trimmedNote);
+
+      setCart((prev) => {
+        const existingIndex = prev.findIndex((item) => {
+          const itemSig = getCartSignature(
+            item.menuItem.id,
+            item.addons,
+            item.note
+          );
+          return itemSig === signature;
+        });
+
+        if (existingIndex !== -1) {
+          const updated = [...prev];
+          const existing = updated[existingIndex];
+          const newQty = existing.quantity + quantity;
+          updated[existingIndex] = {
+            ...existing,
+            quantity: newQty,
+            lineTotal: existing.unitTotal * newQty,
+          };
+          return updated;
+        }
+
+        const newItem: CartItem = {
+          cartItemId: `ci-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          menuItem,
+          quantity,
+          addons,
+          note: trimmedNote,
+          unitTotal,
+          lineTotal: unitTotal * quantity,
+        };
+        return [...prev, newItem];
+      });
+
+      showToast(
+        `Added ${menuItem.name}`,
+        "success",
+        `${quantity} item${quantity > 1 ? "s" : ""}${
+          addons.length > 0 ? ` • ${addons.length} add-on(s)` : ""
+        }`
+      );
+    },
+    [showToast]
+  );
+
+  const updateCartQuantity = useCallback((cartItemId: string, delta: number) => {
+    setCart((prev) =>
+      prev
+        .map((item) => {
+          if (item.cartItemId !== cartItemId) return item;
+          const nextQty = item.quantity + delta;
+          if (nextQty <= 0) return null;
+          return {
+            ...item,
+            quantity: nextQty,
+            lineTotal: item.unitTotal * nextQty,
+          };
+        })
+        .filter(Boolean) as CartItem[]
+    );
+  }, []);
+
+  const removeFromCart = useCallback(
+    (cartItemId: string) => {
+      setCart((prev) => prev.filter((item) => item.cartItemId !== cartItemId));
+      showToast("Item removed from cart", "info");
+    },
+    [showToast]
+  );
+
+  const clearCart = useCallback(() => {
+    setCart([]);
+  }, []);
+
+  const cartCount = useMemo(
+    () => cart.reduce((acc, item) => acc + item.quantity, 0),
+    [cart]
+  );
+
+  const cartSubtotal = useMemo(
+    () => cart.reduce((acc, item) => acc + item.lineTotal, 0),
+    [cart]
+  );
+
+  const cartPricing = useMemo(
+    () => calculateOrderPricing(cartSubtotal),
+    [cartSubtotal]
+  );
+
+  const placeOrder = useCallback(
+    (customer: CustomerDetails, payment: PaymentDetails): Order => {
+      const orderId = generateOrderId(orders);
+      const now = new Date().toISOString();
+      const newOrder: Order = {
+        id: orderId,
+        createdAt: now,
+        updatedAt: now,
+        status: "Order Placed",
+        items: cart,
+        customer,
+        payment,
+        pricing: cartPricing,
+        estimatedMinutes: 35,
+      };
+
+      // Deduct stock quantity automatically based on ordered items
+      const qtyByItemId = new Map<string, number>();
+      for (const ci of cart) {
+        qtyByItemId.set(
+          ci.menuItem.id,
+          (qtyByItemId.get(ci.menuItem.id) ?? 0) + ci.quantity
+        );
+      }
+
+      if (qtyByItemId.size > 0) {
+        setMenuItems((prev) =>
+          prev.map((item) => {
+            const ordered = qtyByItemId.get(item.id);
+            if (!ordered) return item;
+            const nextQty = Math.max(0, item.stockQty - ordered);
+            return {
+              ...item,
+              stockQty: nextQty,
+              inStock: nextQty > 0 ? item.inStock : false,
+            };
+          })
+        );
+      }
+
+      setOrders((prev) => [newOrder, ...prev]);
+      setLastOrderId(orderId);
+      setCart([]);
+      setIsCartOpen(false);
+      showToast(
+        `Order ${orderId} confirmed!`,
+        "success",
+        "Redirecting to live order tracking..."
+      );
+      return newOrder;
+    },
+    [cart, cartPricing, orders, showToast]
+  );
+
+  const updateOrderStatus = useCallback(
+    (orderId: string, status: OrderStatus) => {
+      setOrders((prev) =>
+        prev.map((order) => {
+          if (order.id !== orderId) return order;
+          const etaMap: Record<OrderStatus, number> = {
+            "Order Placed": 35,
+            "Preparing in Kitchen": 25,
+            "Ready / Out for Delivery": 12,
+            Completed: 0,
+          };
+          return {
+            ...order,
+            status,
+            updatedAt: new Date().toISOString(),
+            estimatedMinutes: etaMap[status],
+          };
+        })
+      );
+      showToast(`${orderId} updated`, "info", `Status changed to "${status}"`);
+    },
+    [showToast]
+  );
+
+  const addMenuItem = useCallback(
+    (itemData: Omit<MenuItem, "id" | "inStock">): MenuItem => {
+      const safeQty = Math.max(0, Math.round(itemData.stockQty || 0));
+      const newItem: MenuItem = {
+        ...itemData,
+        stockQty: safeQty,
+        lowStockThreshold: itemData.lowStockThreshold ?? 8,
+        id: `item-custom-${Date.now()}`,
+        inStock: safeQty > 0,
+      };
+      setMenuItems((prev) => [newItem, ...prev]);
+      showToast("New dish added to menu", "success", newItem.name);
+      return newItem;
+    },
+    [showToast]
+  );
+
+  const toggleMenuItemStock = useCallback(
+    (itemId: string) => {
+      let targetName = "";
+      let nextState = true;
+      setMenuItems((prev) =>
+        prev.map((item) => {
+          if (item.id !== itemId) return item;
+          targetName = item.name;
+          nextState = !item.inStock;
+          return {
+            ...item,
+            inStock: nextState,
+            stockQty: nextState && item.stockQty === 0 ? 10 : item.stockQty,
+          };
+        })
+      );
+      if (targetName) {
+        showToast(
+          targetName,
+          nextState ? "success" : "warning",
+          nextState ? "Marked as In Stock" : "Marked as Out of Stock"
+        );
+      }
+    },
+    [showToast]
+  );
+
+  const adjustMenuItemStock = useCallback((itemId: string, delta: number) => {
+    setMenuItems((prev) =>
+      prev.map((item) => {
+        if (item.id !== itemId) return item;
+        const nextQty = Math.max(0, item.stockQty + delta);
+        return {
+          ...item,
+          stockQty: nextQty,
+          inStock: nextQty > 0 ? true : false,
+        };
+      })
+    );
+  }, []);
+
+  const setMenuItemStockQty = useCallback((itemId: string, qty: number) => {
+    const safeQty = Math.max(0, Math.round(qty || 0));
+    setMenuItems((prev) =>
+      prev.map((item) => {
+        if (item.id !== itemId) return item;
+        return {
+          ...item,
+          stockQty: safeQty,
+          inStock: safeQty > 0,
+        };
+      })
+    );
+  }, []);
+
+  const deleteMenuItem = useCallback(
+    (itemId: string) => {
+      const target = menuItems.find((i) => i.id === itemId);
+      setMenuItems((prev) => prev.filter((item) => item.id !== itemId));
+      if (target) {
+        showToast("Menu item removed", "info", target.name);
+      }
+    },
+    [menuItems, showToast]
+  );
+
+  // Employee & Salary actions
+  const addEmployee = useCallback(
+    (empData: Omit<Employee, "id">): Employee => {
+      const newEmp: Employee = {
+        ...empData,
+        id: `emp-${Date.now().toString().slice(-5)}`,
+      };
+      setEmployees((prev) => [newEmp, ...prev]);
+      showToast("Employee added", "success", newEmp.name);
+      return newEmp;
+    },
+    [showToast]
+  );
+
+  const toggleEmployeeSalaryStatus = useCallback(
+    (employeeId: string) => {
+      let targetName = "";
+      let nextStatus: Employee["salaryStatus"] = "Paid";
+      setEmployees((prev) =>
+        prev.map((emp) => {
+          if (emp.id !== employeeId) return emp;
+          targetName = emp.name;
+          nextStatus = emp.salaryStatus === "Paid" ? "Unpaid" : "Paid";
+          return {
+            ...emp,
+            salaryStatus: nextStatus,
+            lastPaidDate:
+              nextStatus === "Paid"
+                ? new Date().toISOString().slice(0, 10)
+                : emp.lastPaidDate,
+          };
+        })
+      );
+      if (targetName) {
+        showToast(
+          `${targetName} salary updated`,
+          nextStatus === "Paid" ? "success" : "warning",
+          `Marked as ${nextStatus}`
+        );
+      }
+    },
+    [showToast]
+  );
+
+  const updateEmployeeSalary = useCallback(
+    (employeeId: string, monthlySalary: number) => {
+      const safeSalary = Math.max(0, Math.round(monthlySalary || 0));
+      setEmployees((prev) =>
+        prev.map((emp) =>
+          emp.id === employeeId ? { ...emp, monthlySalary: safeSalary } : emp
+        )
+      );
+      showToast("Salary updated", "info");
+    },
+    [showToast]
+  );
+
+  const deleteEmployee = useCallback(
+    (employeeId: string) => {
+      const target = employees.find((e) => e.id === employeeId);
+      setEmployees((prev) => prev.filter((e) => e.id !== employeeId));
+      if (target) {
+        showToast("Employee removed", "info", target.name);
+      }
+    },
+    [employees, showToast]
+  );
+
+  // Expense actions
+  const addExpense = useCallback(
+    (expData: Omit<Expense, "id">): Expense => {
+      const newExp: Expense = {
+        ...expData,
+        id: `exp-${Date.now().toString().slice(-6)}`,
+      };
+      setExpenses((prev) => [newExp, ...prev]);
+      showToast("Expense recorded", "info", newExp.title);
+      return newExp;
+    },
+    [showToast]
+  );
+
+  const deleteExpense = useCallback(
+    (expenseId: string) => {
+      setExpenses((prev) => prev.filter((e) => e.id !== expenseId));
+      showToast("Expense deleted", "info");
+    },
+    [showToast]
+  );
+
+  // Admin & Staff Auth (Demo LocalStorage Gate)
+  const loginStaff = useCallback(
+    (id: string, password: string) => {
+      const normalizedId = id.trim().toLowerCase();
+      const matched = STAFF_ACCOUNTS.find(
+        (acc) => acc.id.toLowerCase() === normalizedId && acc.password === password
+      );
+
+      if (!matched) {
+        return {
+          ok: false,
+          error: "Invalid Staff/Admin ID or Password. Please try again.",
+        };
+      }
+
+      const session: AuthSession = {
+        id: matched.id,
+        name: matched.name,
+        role: matched.role,
+        title: matched.title,
+        loggedInAt: new Date().toISOString(),
+      };
+      setAuthSession(session);
+      showToast(
+        `Welcome, ${matched.name}`,
+        "success",
+        `Signed in as ${matched.role.toUpperCase()}`
+      );
+      return { ok: true, session };
+    },
+    [showToast]
+  );
+
+  const logoutStaff = useCallback(() => {
+    setAuthSession(null);
+    showToast("Signed out of Staff Portal", "info");
+  }, [showToast]);
+
+  const resetDemoData = useCallback(() => {
+    const defaults = createInitialOrders();
+    setMenuItems(INITIAL_MENU_ITEMS);
+    setOrders(defaults);
+    setEmployees(INITIAL_EMPLOYEES);
+    setExpenses(INITIAL_EXPENSES);
+    setCart([]);
+    setLastOrderId(null);
+    window.localStorage.setItem(
+      STORAGE_KEYS.MENU,
+      JSON.stringify(INITIAL_MENU_ITEMS)
+    );
+    window.localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(defaults));
+    window.localStorage.setItem(
+      STORAGE_KEYS.EMPLOYEES,
+      JSON.stringify(INITIAL_EMPLOYEES)
+    );
+    window.localStorage.setItem(
+      STORAGE_KEYS.EXPENSES,
+      JSON.stringify(INITIAL_EXPENSES)
+    );
+    window.localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify([]));
+    window.localStorage.setItem(STORAGE_KEYS.LAST_ORDER_ID, JSON.stringify(null));
+    showToast(
+      "Demo data restored",
+      "info",
+      "Menu, stock, orders, employees & expenses reset."
+    );
+  }, [showToast]);
+
+  const value = useMemo(
+    () => ({
+      menuItems,
+      cart,
+      orders,
+      employees,
+      expenses,
+      authSession,
+      lastOrderId,
+      isHydrated,
+      isCartOpen,
+      selectedItemForModal,
+      toasts,
+      cartCount,
+      cartSubtotal,
+      cartPricing,
+      openCart,
+      closeCart,
+      setSelectedItemForModal,
+      addToCart,
+      updateCartQuantity,
+      removeFromCart,
+      clearCart,
+      placeOrder,
+      updateOrderStatus,
+      addMenuItem,
+      toggleMenuItemStock,
+      adjustMenuItemStock,
+      setMenuItemStockQty,
+      deleteMenuItem,
+      addEmployee,
+      toggleEmployeeSalaryStatus,
+      updateEmployeeSalary,
+      deleteEmployee,
+      addExpense,
+      deleteExpense,
+      loginStaff,
+      logoutStaff,
+      resetDemoData,
+      showToast,
+      dismissToast,
+    }),
+    [
+      menuItems,
+      cart,
+      orders,
+      employees,
+      expenses,
+      authSession,
+      lastOrderId,
+      isHydrated,
+      isCartOpen,
+      selectedItemForModal,
+      toasts,
+      cartCount,
+      cartSubtotal,
+      cartPricing,
+      openCart,
+      closeCart,
+      addToCart,
+      updateCartQuantity,
+      removeFromCart,
+      clearCart,
+      placeOrder,
+      updateOrderStatus,
+      addMenuItem,
+      toggleMenuItemStock,
+      adjustMenuItemStock,
+      setMenuItemStockQty,
+      deleteMenuItem,
+      addEmployee,
+      toggleEmployeeSalaryStatus,
+      updateEmployeeSalary,
+      deleteEmployee,
+      addExpense,
+      deleteExpense,
+      loginStaff,
+      logoutStaff,
+      resetDemoData,
+      showToast,
+      dismissToast,
+    ]
+  );
+
+  return <CafeContext.Provider value={value}>{children}</CafeContext.Provider>;
+}
+
+export function useCafe() {
+  const ctx = useContext(CafeContext);
+  if (!ctx) {
+    throw new Error("useCafe must be used inside a CafeProvider");
+  }
+  return ctx;
+}
