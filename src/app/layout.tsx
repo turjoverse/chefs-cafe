@@ -3,6 +3,7 @@ import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { CafeProvider } from "@/context/CafeContext";
 import { LayoutShell } from "@/components/LayoutShell";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -36,6 +37,7 @@ export default function RootLayout({
         <CafeProvider>
           <LayoutShell>{children}</LayoutShell>
         </CafeProvider>
+        <SpeedInsights />
       </body>
     </html>
   );
