@@ -336,7 +336,7 @@ export function AdminMenuPanel() {
                 Add New Menu Item
               </h3>
               <p className="text-xs text-[#9e8f7d]">
-                Strictly beef-free: Mutton, Chicken, Pizza, or Beverage dishes
+                Mutton, Chicken, Pizza, or Beverage dishes
                 only.
               </p>
             </div>

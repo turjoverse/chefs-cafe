@@ -1,10 +1,10 @@
-# Chefs Cafe — Beef-Free Restaurant Management System
+# Chefs Cafe — Restaurant Management System
 
 A modern, mobile-first Restaurant Management System tailored for Bangladesh, built with **Next.js (App Router)**, **React**, **TypeScript**, **Tailwind CSS**, and **Lucide React**.
 
 Designed to deploy out-of-the-box on **Vercel** with zero API keys required — all menu data, cart items, and live orders persist in `localStorage` with real-time cross-tab synchronization via React Context.
 
-> **100% Beef-Free Kitchen:** Strictly Mutton, Chicken, Pizza, and Beverages.
+> **Menu:** Mutton, Chicken, Pizza, and Beverages.
 
 ## Features
 
