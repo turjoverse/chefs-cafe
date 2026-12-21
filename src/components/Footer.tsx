@@ -6,7 +6,7 @@ import { ChefHat, Clock, Lock, MapPin, Phone, ShieldCheck } from "lucide-react";
 
 export function Footer() {
   return (
-    <footer className="mt-auto border-t border-amber-500/12 bg-[#0b0806]">
+    <footer className="mt-auto border-t border-amber-500/12 bg-[#0b0806] pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-0">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-4">
           {/* Brand */}

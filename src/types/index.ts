@@ -27,6 +27,7 @@ export interface MenuItem {
   lowStockThreshold?: number;
   isPopular?: boolean;
   isSpicy?: boolean;
+  isVeg?: boolean;
   prepTime?: string;
   badge?: string;
 }

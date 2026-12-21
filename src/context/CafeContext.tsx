@@ -40,6 +40,7 @@ import {
 const STORAGE_KEYS = {
   MENU: "chefs_cafe_menu_v1",
   MENU_SEED: "chefs_cafe_menu_seed_v1",
+  FAVORITES: "chefs_cafe_favorites_v1",
   CART: "chefs_cafe_cart_v1",
   ORDERS: "chefs_cafe_orders_v1",
   LAST_ORDER_ID: "chefs_cafe_last_order_id_v1",
@@ -68,11 +69,14 @@ interface CafeContextValue {
   openCart: () => void;
   closeCart: () => void;
   setSelectedItemForModal: (item: MenuItem | null) => void;
+  favoriteIds: string[];
+  toggleFavorite: (itemId: string) => void;
   addToCart: (
     menuItem: MenuItem,
     quantity: number,
     addons: Addon[],
-    note: string
+    note: string,
+    options?: { silent?: boolean }
   ) => void;
   updateCartQuantity: (cartItemId: string, delta: number) => void;
   removeFromCart: (cartItemId: string) => void;
@@ -135,6 +139,7 @@ function normalizeMenuItem(item: MenuItem): MenuItem {
       : 0;
   return {
     ...item,
+    isVeg: item.isVeg ?? defaultItem?.isVeg,
     stockQty,
     lowStockThreshold:
       typeof item.lowStockThreshold === "number"
@@ -176,6 +181,7 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
   const [expenses, setExpenses] = useState<Expense[]>(INITIAL_EXPENSES);
   const [authSession, setAuthSession] = useState<AuthSession | null>(null);
   const [justLoggedOut, setJustLoggedOut] = useState(false);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [lastOrderId, setLastOrderId] = useState<string | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
 
@@ -243,6 +249,16 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
           String(MENU_SEED_VERSION)
         );
       }
+
+      const storedFavorites = safeReadStorage<string[]>(
+        STORAGE_KEYS.FAVORITES,
+        []
+      );
+      setFavoriteIds(
+        Array.isArray(storedFavorites)
+          ? storedFavorites.filter((id) => typeof id === "string")
+          : []
+      );
 
       setCart(Array.isArray(storedCart) ? storedCart : []);
 
@@ -333,6 +349,14 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!isHydrated) return;
+    window.localStorage.setItem(
+      STORAGE_KEYS.FAVORITES,
+      JSON.stringify(favoriteIds)
+    );
+  }, [favoriteIds, isHydrated]);
+
+  useEffect(() => {
+    if (!isHydrated) return;
     window.localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(cart));
   }, [cart, isHydrated]);
 
@@ -397,7 +421,13 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
   const closeCart = useCallback(() => setIsCartOpen(false), []);
 
   const addToCart = useCallback(
-    (menuItem: MenuItem, quantity: number, addons: Addon[], note: string) => {
+    (
+      menuItem: MenuItem,
+      quantity: number,
+      addons: Addon[],
+      note: string,
+      options?: { silent?: boolean }
+    ) => {
       const trimmedNote = note.trim();
       const unitTotal = calculateUnitTotal(menuItem.price, addons);
       const signature = getCartSignature(menuItem.id, addons, trimmedNote);
@@ -436,16 +466,24 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
         return [...prev, newItem];
       });
 
-      showToast(
-        `Added ${menuItem.name}`,
-        "success",
-        `${quantity} item${quantity > 1 ? "s" : ""}${
-          addons.length > 0 ? ` • ${addons.length} add-on(s)` : ""
-        }`
-      );
+      if (!options?.silent) {
+        showToast(
+          `Added ${menuItem.name}`,
+          "success",
+          `${quantity} item${quantity > 1 ? "s" : ""}${
+            addons.length > 0 ? ` • ${addons.length} add-on(s)` : ""
+          }`
+        );
+      }
     },
     [showToast]
   );
+
+  const toggleFavorite = useCallback((itemId: string) => {
+    setFavoriteIds((prev) =>
+      prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId]
+    );
+  }, []);
 
   const updateCartQuantity = useCallback((cartItemId: string, delta: number) => {
     setCart((prev) =>
@@ -958,6 +996,8 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
       openCart,
       closeCart,
       setSelectedItemForModal,
+      favoriteIds,
+      toggleFavorite,
       addToCart,
       updateCartQuantity,
       removeFromCart,
@@ -1001,6 +1041,8 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
       cartPricing,
       openCart,
       closeCart,
+      favoriteIds,
+      toggleFavorite,
       addToCart,
       updateCartQuantity,
       removeFromCart,
