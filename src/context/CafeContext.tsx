@@ -26,6 +26,8 @@ import {
   INITIAL_EMPLOYEES,
   INITIAL_EXPENSES,
   INITIAL_MENU_ITEMS,
+  MENU_ADDITIONS_V2,
+  MENU_SEED_VERSION,
   STAFF_ACCOUNTS,
 } from "@/data/initialData";
 import {
@@ -37,6 +39,7 @@ import {
 
 const STORAGE_KEYS = {
   MENU: "chefs_cafe_menu_v1",
+  MENU_SEED: "chefs_cafe_menu_seed_v1",
   CART: "chefs_cafe_cart_v1",
   ORDERS: "chefs_cafe_orders_v1",
   LAST_ORDER_ID: "chefs_cafe_last_order_id_v1",
@@ -211,12 +214,33 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
       );
 
       if (storedMenu && Array.isArray(storedMenu) && storedMenu.length > 0) {
-        setMenuItems(storedMenu.map(normalizeMenuItem));
+        let menu = storedMenu.map(normalizeMenuItem);
+        // One-time merge of newly shipped dishes into an existing saved menu.
+        // Only the new ids are added, so dishes the owner deleted stay deleted.
+        const seededVersion = Number(
+          window.localStorage.getItem(STORAGE_KEYS.MENU_SEED) ?? 1
+        );
+        if (seededVersion < MENU_SEED_VERSION) {
+          const have = new Set(menu.map((m) => m.id));
+          menu = [
+            ...menu,
+            ...MENU_ADDITIONS_V2.filter((m) => !have.has(m.id)),
+          ];
+        }
+        window.localStorage.setItem(
+          STORAGE_KEYS.MENU_SEED,
+          String(MENU_SEED_VERSION)
+        );
+        setMenuItems(menu);
       } else {
         setMenuItems(INITIAL_MENU_ITEMS);
         window.localStorage.setItem(
           STORAGE_KEYS.MENU,
           JSON.stringify(INITIAL_MENU_ITEMS)
+        );
+        window.localStorage.setItem(
+          STORAGE_KEYS.MENU_SEED,
+          String(MENU_SEED_VERSION)
         );
       }
 
@@ -895,6 +919,7 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
       STORAGE_KEYS.MENU,
       JSON.stringify(INITIAL_MENU_ITEMS)
     );
+    window.localStorage.setItem(STORAGE_KEYS.MENU_SEED, String(MENU_SEED_VERSION));
     window.localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(defaults));
     window.localStorage.setItem(
       STORAGE_KEYS.EMPLOYEES,
