@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  CalendarClock,
   CheckCircle2,
   Clock,
   CreditCard,
@@ -18,6 +19,7 @@ import {
 } from "lucide-react";
 import { useCafe } from "@/context/CafeContext";
 import { OrderStepper } from "@/components/OrderStepper";
+import { OrderReview } from "@/components/OrderReview";
 import { FoodImage } from "@/components/FoodImage";
 import { cn, formatBDT, formatOrderTimestamp } from "@/lib/utils";
 
@@ -219,6 +221,12 @@ function TrackOrderContent() {
                   <Clock className="h-3.5 w-3.5 text-amber-400" />
                   Placed on {formatOrderTimestamp(matchedOrder.createdAt)}
                 </p>
+                {matchedOrder.schedule && (
+                  <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-sky-400/35 bg-sky-500/12 px-3 py-1 text-xs font-semibold text-sky-200">
+                    <CalendarClock className="h-3.5 w-3.5" />
+                    Scheduled: {matchedOrder.schedule.label}
+                  </p>
+                )}
               </div>
 
               <div className="rounded-2xl border border-amber-500/20 bg-[#120e0a] px-4 py-3 text-left sm:text-right">
@@ -228,6 +236,8 @@ function TrackOrderContent() {
                 <p className="text-lg font-bold text-[#faf6f0]">
                   {matchedOrder.status === "Completed"
                     ? "Delivered!"
+                    : matchedOrder.schedule
+                    ? "At your slot"
                     : `~${matchedOrder.estimatedMinutes} mins`}
                 </p>
               </div>
@@ -301,13 +311,25 @@ function TrackOrderContent() {
                   <span>Subtotal</span>
                   <span>{formatBDT(matchedOrder.pricing.subtotal)}</span>
                 </div>
+                {(matchedOrder.pricing.discounts ?? [])
+                  .filter((d) => d.kind !== "delivery")
+                  .map((d) => (
+                    <div key={d.label} className="flex justify-between text-emerald-300">
+                      <span>{d.label}</span>
+                      <span>−{formatBDT(d.amount)}</span>
+                    </div>
+                  ))}
                 <div className="flex justify-between text-[#b9ab99]">
                   <span>VAT (5%)</span>
                   <span>{formatBDT(matchedOrder.pricing.vat)}</span>
                 </div>
                 <div className="flex justify-between text-[#b9ab99]">
                   <span>Delivery Charge</span>
-                  <span>{formatBDT(matchedOrder.pricing.deliveryCharge)}</span>
+                  {matchedOrder.pricing.deliveryCharge === 0 ? (
+                    <span className="text-emerald-300">Free</span>
+                  ) : (
+                    <span>{formatBDT(matchedOrder.pricing.deliveryCharge)}</span>
+                  )}
                 </div>
                 <div className="flex justify-between border-t border-white/10 pt-2.5 text-base font-bold text-[#faf6f0]">
                   <span>Total Paid / Payable</span>
@@ -320,6 +342,7 @@ function TrackOrderContent() {
 
             {/* Customer & Payment Info */}
             <div className="space-y-6 lg:col-span-5">
+              <OrderReview order={matchedOrder} />
               <div className="warm-card rounded-3xl p-5 sm:p-6 space-y-4">
                 <h2 className="font-serif text-xl font-bold text-[#faf6f0]">
                   Delivery Details

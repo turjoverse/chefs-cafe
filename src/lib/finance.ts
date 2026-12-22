@@ -45,7 +45,11 @@ export function computeFinancials(
   const open = orders.filter((o) => o.status !== "Completed");
 
   const totalIncome = completed.reduce((s, o) => s + o.pricing.total, 0);
-  const foodSales = completed.reduce((s, o) => s + o.pricing.subtotal, 0);
+  // Net of discounts, so Food sales + VAT + Delivery = Total income.
+  const foodSales = completed.reduce(
+    (s, o) => s + o.pricing.subtotal - (o.pricing.discount ?? 0),
+    0
+  );
   const vatCollected = completed.reduce((s, o) => s + o.pricing.vat, 0);
   const deliveryCollected = completed.reduce(
     (s, o) => s + o.pricing.deliveryCharge,

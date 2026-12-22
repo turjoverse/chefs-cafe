@@ -10,10 +10,12 @@ import {
   Plus,
   ShoppingBag,
   X,
+  Star,
 } from "lucide-react";
 import { OPTIONAL_ADDONS } from "@/data/initialData";
 import type { Addon, MenuItem } from "@/types";
 import { useCafe } from "@/context/CafeContext";
+import { ratingFor, recentComments } from "@/lib/reviews";
 import { FoodImage } from "@/components/FoodImage";
 import { calculateUnitTotal, cn, formatBDT } from "@/lib/utils";
 
@@ -59,6 +61,7 @@ function AddonModalContent({
   onClose: () => void;
   onConfirm: (quantity: number, addons: Addon[], note: string) => void;
 }) {
+  const { reviews } = useCafe();
   const [quantity, setQuantity] = useState(1);
   const [selectedAddons, setSelectedAddons] = useState<Addon[]>([]);
   const [note, setNote] = useState("");
@@ -153,6 +156,22 @@ function AddonModalContent({
               <p className="mt-1.5 text-sm leading-relaxed text-[#b9ab99]">
                 {item.description}
               </p>
+              {ratingFor(reviews, item.id).count > 0 && (
+                <div className="mt-3 rounded-xl border border-white/10 bg-[#16110d] p-3">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-[#e6dacb]">
+                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                    {ratingFor(reviews, item.id).average.toFixed(1)} from{" "}
+                    {ratingFor(reviews, item.id).count} review
+                    {ratingFor(reviews, item.id).count !== 1 ? "s" : ""}
+                  </p>
+                  {recentComments(reviews, item.id).map((r) => (
+                    <p key={r.id} className="mt-1.5 text-xs text-[#a89a89]">
+                      &ldquo;{r.comment}&rdquo;{" "}
+                      <span className="text-[#7a6d5e]">· {r.customerName}</span>
+                    </p>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Optional Add-ons */}

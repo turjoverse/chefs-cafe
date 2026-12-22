@@ -9,7 +9,9 @@ import {
   Plus,
   SlidersHorizontal,
   Sparkles,
+  Star,
 } from "lucide-react";
+import { ratingFor } from "@/lib/reviews";
 import type { MenuItem } from "@/types";
 import { useCafe } from "@/context/CafeContext";
 import { FoodImage } from "@/components/FoodImage";
@@ -21,8 +23,15 @@ interface FoodCardProps {
 }
 
 export function FoodCard({ item, onSelect }: FoodCardProps) {
-  const { cart, addToCart, updateCartQuantity, favoriteIds, toggleFavorite } =
-    useCafe();
+  const {
+    cart,
+    addToCart,
+    updateCartQuantity,
+    favoriteIds,
+    toggleFavorite,
+    reviews,
+  } = useCafe();
+  const rating = ratingFor(reviews, item.id);
 
   const lines = cart.filter((c) => c.menuItem.id === item.id);
   const quantity = lines.reduce((sum, c) => sum + c.quantity, 0);
@@ -132,6 +141,16 @@ export function FoodCard({ item, onSelect }: FoodCardProps) {
             </span>
           )}
         </div>
+        {rating.count > 0 && (
+          <p
+            className="mt-1 flex items-center gap-1 text-xs text-[#c7b8a5]"
+            aria-label={`Rated ${rating.average} out of 5 from ${rating.count} reviews`}
+          >
+            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+            <strong className="text-[#faf6f0]">{rating.average.toFixed(1)}</strong>
+            <span className="text-[#8a7c6b]">({rating.count})</span>
+          </p>
+        )}
 
         <p className="mt-1.5 inline-flex items-center text-xs font-medium text-amber-300/90">
           {item.portion}

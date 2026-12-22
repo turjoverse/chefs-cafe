@@ -124,11 +124,45 @@ export interface CustomerDetails {
   area: string;
 }
 
+export type DiscountKind = "combo" | "coupon" | "loyalty" | "delivery";
+
+export interface DiscountLine {
+  kind: DiscountKind;
+  label: string;
+  /** Taka saved. For kind "delivery" this is informational (already reflected in deliveryCharge). */
+  amount: number;
+}
+
 export interface OrderPricing {
+  /** Gross food total before any discount. */
   subtotal: number;
   vat: number;
   deliveryCharge: number;
   total: number;
+  /** Total food discount (combo + coupon + loyalty). VAT is charged after it. */
+  discount?: number;
+  discounts?: DiscountLine[];
+}
+
+export interface ScheduleInfo {
+  /** yyyy-mm-dd (local) */
+  date: string;
+  /** HH:MM slot start (24h) */
+  slot: string;
+  /** Human label saved at order time, e.g. "Tue 22 Dec, 1:00 PM – 1:30 PM" */
+  label: string;
+  /** ISO timestamp of the slot start, used for kitchen sorting */
+  startsAt: string;
+}
+
+export interface Review {
+  id: string;
+  orderId: string;
+  itemId: string;
+  rating: number;
+  comment?: string;
+  customerName: string;
+  createdAt: string;
 }
 
 export interface Order {
@@ -141,6 +175,9 @@ export interface Order {
   payment: PaymentDetails;
   pricing: OrderPricing;
   estimatedMinutes: number;
+  couponCode?: string;
+  loyaltyPointsRedeemed?: number;
+  schedule?: ScheduleInfo;
 }
 
 export interface ToastMessage {
