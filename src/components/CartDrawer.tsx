@@ -2,6 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { CartOffers } from "@/components/CartOffers";
+import { CheckoutExtras, type DeliveryMode } from "@/components/CheckoutExtras";
+import { buildSchedule, getScheduleDays, type ScheduleDay } from "@/lib/schedule";
 import {
   ArrowLeft,
   ArrowRight,
@@ -91,6 +94,12 @@ function CartDrawerContent() {
 
   const [step, setStep] = useState<"cart" | "checkout">("cart");
 
+  // Delivery timing (ASAP or a scheduled slot)
+  const [deliveryMode, setDeliveryMode] = useState<DeliveryMode>("asap");
+  const [scheduleDays, setScheduleDays] = useState<ScheduleDay[]>([]);
+  const [scheduleDate, setScheduleDate] = useState("");
+  const [scheduleSlot, setScheduleSlot] = useState("");
+
   // Customer Details
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -128,6 +137,18 @@ function CartDrawerContent() {
     setError(null);
   };
 
+  const goToCheckout = () => {
+    const days = getScheduleDays(new Date());
+    setScheduleDays(days);
+    setScheduleDate((prev) =>
+      days.some((d) => d.date === prev && d.slots.length > 0)
+        ? prev
+        : days.find((d) => d.slots.length > 0)?.date ?? ""
+    );
+    setScheduleSlot("");
+    setStep("checkout");
+  };
+
   const handleSubmitOrder = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -135,6 +156,17 @@ function CartDrawerContent() {
     if (!name.trim() || !phone.trim() || !address.trim()) {
       setError("Please fill in your name, phone number, and delivery address.");
       return;
+    }
+
+    let schedule;
+    if (deliveryMode === "scheduled") {
+      const day = scheduleDays.find((d) => d.date === scheduleDate);
+      const slot = day?.slots.find((sl) => sl.value === scheduleSlot);
+      if (!day || !slot) {
+        setError("Please choose a delivery day and time slot, or pick ASAP.");
+        return;
+      }
+      schedule = buildSchedule(day, slot);
     }
 
     let payment: PaymentDetails;
@@ -180,7 +212,8 @@ function CartDrawerContent() {
         area,
         address: address.trim(),
       },
-      payment
+      payment,
+      { schedule }
     );
 
     // Clear sensitive demo fields
@@ -356,6 +389,8 @@ function CartDrawerContent() {
                   </div>
                 </div>
               ))}
+
+              <CartOffers />
             </div>
 
             {/* Pricing Breakdown + Next Step */}
@@ -365,13 +400,33 @@ function CartDrawerContent() {
                   <span>Subtotal</span>
                   <span>{formatBDT(cartPricing.subtotal)}</span>
                 </div>
+                {(cartPricing.discounts ?? [])
+                  .filter((d) => d.kind !== "delivery")
+                  .map((d) => (
+                    <div
+                      key={d.label}
+                      className="flex justify-between text-emerald-300"
+                    >
+                      <span>{d.label}</span>
+                      <span>−{formatBDT(d.amount)}</span>
+                    </div>
+                  ))}
                 <div className="flex justify-between text-[#b9ab99]">
                   <span>VAT (5%)</span>
                   <span>{formatBDT(cartPricing.vat)}</span>
                 </div>
                 <div className="flex justify-between text-[#b9ab99]">
                   <span>Delivery Charge</span>
-                  <span>{formatBDT(DELIVERY_CHARGE)}</span>
+                  {cartPricing.deliveryCharge === 0 ? (
+                    <span className="text-emerald-300">
+                      <s className="mr-1.5 text-[#7a6d5e]">
+                        {formatBDT(DELIVERY_CHARGE)}
+                      </s>
+                      Free
+                    </span>
+                  ) : (
+                    <span>{formatBDT(cartPricing.deliveryCharge)}</span>
+                  )}
                 </div>
                 <div className="flex justify-between border-t border-white/10 pt-2.5 text-base font-bold text-[#faf6f0]">
                   <span>Total (BDT)</span>
@@ -383,7 +438,7 @@ function CartDrawerContent() {
 
               <button
                 type="button"
-                onClick={() => setStep("checkout")}
+                onClick={goToCheckout}
                 className="amber-glow-btn flex min-h-12 w-full items-center justify-center gap-2 rounded-full py-3.5 text-sm font-bold text-[#120d08] cursor-pointer"
               >
                 <span>Proceed to Checkout</span>
@@ -473,10 +528,24 @@ function CartDrawerContent() {
                 </div>
               </div>
 
+              <CheckoutExtras
+                phone={phone}
+                mode={deliveryMode}
+                onModeChange={setDeliveryMode}
+                days={scheduleDays}
+                dayDate={scheduleDate}
+                onDayChange={(date) => {
+                  setScheduleDate(date);
+                  setScheduleSlot("");
+                }}
+                slot={scheduleSlot}
+                onSlotChange={setScheduleSlot}
+              />
+
               {/* Payment Method */}
               <div className="space-y-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400">
-                  2. Payment Option
+                  3. Payment Option
                 </h3>
 
                 <div className="space-y-2.5">
@@ -668,9 +737,12 @@ function CartDrawerContent() {
             <div className="border-t border-white/10 bg-[#100c09] px-5 py-4 space-y-3">
               <div className="flex items-center justify-between text-xs text-[#b9ab99]">
                 <span>
-                  Subtotal {formatBDT(cartPricing.subtotal)} + VAT{" "}
-                  {formatBDT(cartPricing.vat)} + Delivery{" "}
-                  {formatBDT(cartPricing.deliveryCharge)}
+                  Subtotal {formatBDT(cartPricing.subtotal)}
+                  {cartPricing.discount ? ` − Savings ${formatBDT(cartPricing.discount)}` : ""}
+                  {" "}+ VAT {formatBDT(cartPricing.vat)} + Delivery{" "}
+                  {cartPricing.deliveryCharge === 0
+                    ? "Free"
+                    : formatBDT(cartPricing.deliveryCharge)}
                 </span>
               </div>
               <button

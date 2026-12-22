@@ -1,4 +1,4 @@
-import type { Addon, Order, OrderPricing, OrderStatus } from "@/types";
+import type { Addon, DiscountLine, Order, OrderPricing, OrderStatus } from "@/types";
 
 export const VAT_RATE = 0.05;
 export const DELIVERY_CHARGE = 60;
@@ -13,11 +13,36 @@ export function calculateUnitTotal(basePrice: number, addons: Addon[]): number {
   return basePrice + addonSum;
 }
 
-export function calculateOrderPricing(subtotal: number): OrderPricing {
-  const vat = Math.round(subtotal * VAT_RATE);
-  const deliveryCharge = subtotal > 0 ? DELIVERY_CHARGE : 0;
-  const total = subtotal + vat + deliveryCharge;
-  return { subtotal, vat, deliveryCharge, total };
+export interface PricingAdjustments {
+  discounts?: DiscountLine[];
+  freeDelivery?: boolean;
+}
+
+/**
+ * Food discounts (combo / coupon / loyalty) come off the subtotal before VAT.
+ * A "delivery" line is informational: free delivery zeroes the delivery charge.
+ */
+export function calculateOrderPricing(
+  subtotal: number,
+  adjustments: PricingAdjustments = {}
+): OrderPricing {
+  const lines = adjustments.discounts ?? [];
+  const foodDiscount = Math.min(
+    subtotal,
+    lines.filter((d) => d.kind !== "delivery").reduce((s, d) => s + d.amount, 0)
+  );
+  const taxable = subtotal - foodDiscount;
+  const vat = Math.round(taxable * VAT_RATE);
+  const deliveryCharge =
+    subtotal > 0 && !adjustments.freeDelivery ? DELIVERY_CHARGE : 0;
+  const total = taxable + vat + deliveryCharge;
+  return {
+    subtotal,
+    vat,
+    deliveryCharge,
+    total,
+    ...(lines.length > 0 ? { discount: foodDiscount, discounts: lines } : {}),
+  };
 }
 
 export function generateOrderId(existingOrders: Order[]): string {

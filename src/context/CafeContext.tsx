@@ -17,8 +17,11 @@ import type {
   Expense,
   MenuItem,
   Order,
+  OrderPricing,
   OrderStatus,
   PaymentDetails,
+  Review,
+  ScheduleInfo,
   ToastMessage,
 } from "@/types";
 import {
@@ -30,8 +33,8 @@ import {
   MENU_SEED_VERSION,
   STAFF_ACCOUNTS,
 } from "@/data/initialData";
+import { checkCoupon, computeOffers, loyaltyBalance, type OfferResult } from "@/lib/offers";
 import {
-  calculateOrderPricing,
   calculateUnitTotal,
   generateOrderId,
   getCartSignature,
@@ -41,6 +44,7 @@ const STORAGE_KEYS = {
   MENU: "chefs_cafe_menu_v1",
   MENU_SEED: "chefs_cafe_menu_seed_v1",
   FAVORITES: "chefs_cafe_favorites_v1",
+  REVIEWS: "chefs_cafe_reviews_v1",
   CART: "chefs_cafe_cart_v1",
   ORDERS: "chefs_cafe_orders_v1",
   LAST_ORDER_ID: "chefs_cafe_last_order_id_v1",
@@ -65,7 +69,19 @@ interface CafeContextValue {
   toasts: ToastMessage[];
   cartCount: number;
   cartSubtotal: number;
-  cartPricing: ReturnType<typeof calculateOrderPricing>;
+  cartPricing: OrderPricing;
+  appliedOffers: Pick<OfferResult, "combos" | "coupon" | "couponError" | "redeemedPoints">;
+  couponCode: string | null;
+  applyCoupon: (code: string) => { ok: boolean; error?: string };
+  removeCoupon: () => void;
+  redeemPoints: number;
+  setRedeemPoints: (points: number) => void;
+  reviews: Review[];
+  addReviews: (
+    orderId: string,
+    ratings: { itemId: string; rating: number }[],
+    comment: string
+  ) => boolean;
   openCart: () => void;
   closeCart: () => void;
   setSelectedItemForModal: (item: MenuItem | null) => void;
@@ -81,7 +97,11 @@ interface CafeContextValue {
   updateCartQuantity: (cartItemId: string, delta: number) => void;
   removeFromCart: (cartItemId: string) => void;
   clearCart: () => void;
-  placeOrder: (customer: CustomerDetails, payment: PaymentDetails) => Order;
+  placeOrder: (
+    customer: CustomerDetails,
+    payment: PaymentDetails,
+    extras?: { schedule?: ScheduleInfo }
+  ) => Order;
   updateOrderStatus: (orderId: string, status: OrderStatus) => void;
   addMenuItem: (item: Omit<MenuItem, "id" | "inStock">) => MenuItem | null;
   updateMenuItem: (
@@ -182,6 +202,9 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
   const [authSession, setAuthSession] = useState<AuthSession | null>(null);
   const [justLoggedOut, setJustLoggedOut] = useState(false);
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+  const [couponCode, setCouponCode] = useState<string | null>(null);
+  const [redeemPoints, setRedeemPointsState] = useState(0);
+  const [reviews, setReviews] = useState<Review[]>([]);
   const [lastOrderId, setLastOrderId] = useState<string | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
 
@@ -259,6 +282,9 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
           ? storedFavorites.filter((id) => typeof id === "string")
           : []
       );
+
+      const storedReviews = safeReadStorage<Review[]>(STORAGE_KEYS.REVIEWS, []);
+      setReviews(Array.isArray(storedReviews) ? storedReviews : []);
 
       setCart(Array.isArray(storedCart) ? storedCart : []);
 
@@ -346,6 +372,11 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
     if (!isHydrated) return;
     window.localStorage.setItem(STORAGE_KEYS.MENU, JSON.stringify(menuItems));
   }, [menuItems, isHydrated]);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    window.localStorage.setItem(STORAGE_KEYS.REVIEWS, JSON.stringify(reviews));
+  }, [reviews, isHydrated]);
 
   useEffect(() => {
     if (!isHydrated) return;
@@ -524,15 +555,100 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
     [cart]
   );
 
-  const cartPricing = useMemo(
-    () => calculateOrderPricing(cartSubtotal),
-    [cartSubtotal]
+  const offers = useMemo(
+    () => computeOffers({ cart, subtotal: cartSubtotal, couponCode, redeemPoints }),
+    [cart, cartSubtotal, couponCode, redeemPoints]
+  );
+  const cartPricing = offers.pricing;
+  const appliedOffers = useMemo(
+    () => ({
+      combos: offers.combos,
+      coupon: offers.coupon,
+      couponError: offers.couponError,
+      redeemedPoints: offers.redeemedPoints,
+    }),
+    [offers]
+  );
+
+  const applyCoupon = useCallback(
+    (code: string) => {
+      const check = checkCoupon(code, cartSubtotal);
+      if (!check.ok || !check.coupon) {
+        return { ok: false, error: check.error };
+      }
+      setCouponCode(check.coupon.code);
+      showToast(`Coupon ${check.coupon.code} applied`, "success", check.coupon.description);
+      return { ok: true };
+    },
+    [cartSubtotal, showToast]
+  );
+
+  const removeCoupon = useCallback(() => setCouponCode(null), []);
+
+  const setRedeemPoints = useCallback(
+    (points: number) => setRedeemPointsState(Math.max(0, Math.round(points || 0))),
+    []
+  );
+
+  const addReviews = useCallback(
+    (
+      orderId: string,
+      ratings: { itemId: string; rating: number }[],
+      comment: string
+    ) => {
+      const order = orders.find((o) => o.id === orderId);
+      if (!order || order.status !== "Completed") {
+        showToast("Reviews open once the order is completed", "warning");
+        return false;
+      }
+      const valid = ratings.filter((r) => r.rating >= 1 && r.rating <= 5);
+      if (valid.length === 0) return false;
+      const now = new Date().toISOString();
+      const trimmed = comment.trim().slice(0, 280);
+      setReviews((prev) => {
+        const already = new Set(
+          prev.filter((r) => r.orderId === orderId).map((r) => r.itemId)
+        );
+        const fresh: Review[] = valid
+          .filter((r) => !already.has(r.itemId))
+          .map((r) => ({
+            id: `rv-${orderId}-${r.itemId}`,
+            orderId,
+            itemId: r.itemId,
+            rating: Math.round(r.rating),
+            comment: trimmed || undefined,
+            customerName: order.customer.name.split(" ")[0] || "Customer",
+            createdAt: now,
+          }));
+        return [...prev, ...fresh];
+      });
+      showToast("Thanks for your review!", "success", "It helps other customers choose.");
+      return true;
+    },
+    [orders, showToast]
   );
 
   const placeOrder = useCallback(
-    (customer: CustomerDetails, payment: PaymentDetails): Order => {
+    (
+      customer: CustomerDetails,
+      payment: PaymentDetails,
+      extras?: { schedule?: ScheduleInfo }
+    ): Order => {
       const orderId = generateOrderId(orders);
       const now = new Date().toISOString();
+
+      // Re-check loyalty points against this phone's real balance.
+      const balance = loyaltyBalance(orders, customer.phone);
+      const finalOffers =
+        offers.redeemedPoints > balance
+          ? computeOffers({
+              cart,
+              subtotal: cartSubtotal,
+              couponCode,
+              redeemPoints: balance,
+            })
+          : offers;
+
       const newOrder: Order = {
         id: orderId,
         createdAt: now,
@@ -541,8 +657,13 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
         items: cart,
         customer,
         payment,
-        pricing: cartPricing,
+        pricing: finalOffers.pricing,
         estimatedMinutes: 35,
+        ...(finalOffers.coupon ? { couponCode: finalOffers.coupon.code } : {}),
+        ...(finalOffers.redeemedPoints > 0
+          ? { loyaltyPointsRedeemed: finalOffers.redeemedPoints }
+          : {}),
+        ...(extras?.schedule ? { schedule: extras.schedule } : {}),
       };
 
       // Deduct stock quantity automatically based on ordered items
@@ -571,6 +692,8 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
 
       setOrders((prev) => [newOrder, ...prev]);
       setLastOrderId(orderId);
+      setCouponCode(null);
+      setRedeemPointsState(0);
       setCart([]);
       setIsCartOpen(false);
       showToast(
@@ -580,7 +703,7 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
       );
       return newOrder;
     },
-    [cart, cartPricing, orders, showToast]
+    [cart, cartSubtotal, couponCode, offers, orders, showToast]
   );
 
   const isLoggedIn = authSession !== null;
@@ -993,6 +1116,14 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
       cartCount,
       cartSubtotal,
       cartPricing,
+      appliedOffers,
+      couponCode,
+      applyCoupon,
+      removeCoupon,
+      redeemPoints,
+      setRedeemPoints,
+      reviews,
+      addReviews,
       openCart,
       closeCart,
       setSelectedItemForModal,
@@ -1039,6 +1170,14 @@ export function CafeProvider({ children }: { children: React.ReactNode }) {
       cartCount,
       cartSubtotal,
       cartPricing,
+      appliedOffers,
+      couponCode,
+      applyCoupon,
+      removeCoupon,
+      redeemPoints,
+      setRedeemPoints,
+      reviews,
+      addReviews,
       openCart,
       closeCart,
       favoriteIds,

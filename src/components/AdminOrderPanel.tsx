@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  CalendarClock,
   ArrowRight,
   Clock,
   ExternalLink,
@@ -58,7 +59,10 @@ export function AdminOrderPanel({ variant = "admin" }: AdminOrderPanelProps) {
       // Kitchen queue: oldest first, except the Completed history.
       const dir = filter === "Completed" ? -1 : 1;
       return [...list].sort(
-        (a, b) => dir * (Date.parse(a.createdAt) - Date.parse(b.createdAt))
+        (a, b) =>
+          dir *
+          (Date.parse(a.schedule?.startsAt ?? a.createdAt) -
+            Date.parse(b.schedule?.startsAt ?? b.createdAt))
       );
     }
     return list;
@@ -156,6 +160,12 @@ export function AdminOrderPanel({ variant = "admin" }: AdminOrderPanelProps) {
                         <Clock className="h-3.5 w-3.5" />
                         {formatRelativeTime(order.createdAt)}
                       </span>
+                      {order.schedule && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/35 bg-sky-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-sky-200">
+                          <CalendarClock className="h-3 w-3" />
+                          Scheduled · {order.schedule.label}
+                        </span>
+                      )}
                       {showMoney && (
                         <Link
                           href={`/track?id=${encodeURIComponent(order.id)}`}
@@ -230,6 +240,12 @@ export function AdminOrderPanel({ variant = "admin" }: AdminOrderPanelProps) {
                         <p className="text-2xl font-bold text-amber-400">
                           {formatBDT(order.pricing.total)}
                         </p>
+                        {order.pricing.discount ? (
+                          <p className="text-[11px] text-emerald-300">
+                            Includes −{formatBDT(order.pricing.discount)} discount
+                            {order.couponCode ? ` (${order.couponCode})` : ""}
+                          </p>
+                        ) : null}
                       </div>
                     )}
 
