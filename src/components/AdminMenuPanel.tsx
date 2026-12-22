@@ -48,6 +48,7 @@ function MenuItemForm({ initial, submitLabel, onSubmit }: MenuItemFormProps) {
   const [image, setImage] = useState(initial?.image ?? IMAGE_PRESETS[0].url);
   const [prepTime, setPrepTime] = useState(initial?.prepTime ?? "15 min");
   const [isSpicy, setIsSpicy] = useState(initial?.isSpicy ?? false);
+  const [isVeg, setIsVeg] = useState(initial?.isVeg ?? false);
   const [isPopular, setIsPopular] = useState(initial?.isPopular ?? false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -81,6 +82,7 @@ function MenuItemForm({ initial, submitLabel, onSubmit }: MenuItemFormProps) {
       image: image.trim() || IMAGE_PRESETS[0].url,
       prepTime: prepTime.trim() || "15 min",
       isSpicy,
+      isVeg,
       isPopular,
       badge: initial ? initial.badge : "New",
     });
@@ -219,6 +221,15 @@ function MenuItemForm({ initial, submitLabel, onSubmit }: MenuItemFormProps) {
             />
             <Flame className="h-3.5 w-3.5 text-orange-400" />
             Spicy
+          </label>
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-medium text-[#d8c8b6]">
+            <input
+              type="checkbox"
+              checked={isVeg}
+              onChange={(e) => setIsVeg(e.target.checked)}
+              className="h-5 w-5 rounded accent-emerald-500"
+            />
+            Vegetarian
           </label>
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-xs font-medium text-[#d8c8b6]">
             <input

@@ -226,3 +226,45 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Navbar height (used by sticky bars and scroll offsets) */
+:root {
+  --nav-h: calc(4rem + env(safe-area-inset-top, 0px));
+}
+@media (min-width: 640px) {
+  :root {
+    --nav-h: calc(4.5rem + env(safe-area-inset-top, 0px));
+  }
+}
+
+/* Skeleton loading shimmer */
+.skeleton {
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0.04) 20%,
+    rgba(255, 255, 255, 0.1) 40%,
+    rgba(255, 255, 255, 0.04) 60%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+/* Order-success confetti (pure CSS, decorative) */
+.confetti-piece {
+  position: absolute;
+  top: -12px;
+  width: 9px;
+  height: 14px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: confettiFall 3.2s ease-in forwards;
+}
+@keyframes confettiFall {
+  0% { transform: translate3d(0, -10px, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate3d(var(--dx, 0px), 105vh, 0) rotate(var(--rot, 540deg)); opacity: 0; }
+}

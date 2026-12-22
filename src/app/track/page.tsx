@@ -1,10 +1,11 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  CheckCircle2,
   Clock,
   CreditCard,
   MapPin,
@@ -19,6 +20,61 @@ import { useCafe } from "@/context/CafeContext";
 import { OrderStepper } from "@/components/OrderStepper";
 import { FoodImage } from "@/components/FoodImage";
 import { cn, formatBDT, formatOrderTimestamp } from "@/lib/utils";
+
+const CONFETTI_COLORS = ["#fbbf24", "#f97316", "#34d399", "#60a5fa", "#f472b6", "#faf6f0"];
+
+/** One-time celebration right after placing an order (decorative only). */
+function OrderCelebration({ orderId }: { orderId: string }) {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const key = `chefs_cafe_celebrated_${orderId}`;
+    let alreadyShown = false;
+    try {
+      alreadyShown = window.sessionStorage.getItem(key) === "1";
+      window.sessionStorage.setItem(key, "1");
+    } catch {
+      /* storage unavailable: just celebrate */
+    }
+    if (alreadyShown) return;
+    const show = setTimeout(() => setVisible(true), 0);
+    const hide = setTimeout(() => setVisible(false), 4800);
+    return () => {
+      clearTimeout(show);
+      clearTimeout(hide);
+    };
+  }, [orderId]);
+
+  if (!visible) return null;
+
+  return (
+    <div
+      className="pointer-events-none fixed inset-0 z-[90] overflow-hidden"
+      aria-hidden="true"
+    >
+      {Array.from({ length: 44 }).map((_, i) => (
+        <span
+          key={i}
+          className="confetti-piece"
+          style={
+            {
+              left: `${(i * 37) % 100}%`,
+              background: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+              animationDelay: `${(i % 11) * 0.1}s`,
+              animationDuration: `${2.6 + (i % 5) * 0.3}s`,
+              "--dx": `${((i * 53) % 140) - 70}px`,
+              "--rot": `${360 + ((i * 71) % 540)}deg`,
+            } as React.CSSProperties
+          }
+        />
+      ))}
+      <div className="animate-scale-in absolute left-1/2 top-[calc(var(--nav-h)+1rem)] flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-emerald-400/40 bg-emerald-950/90 px-5 py-3 text-sm font-bold text-emerald-100 shadow-2xl backdrop-blur-md">
+        <CheckCircle2 className="h-5 w-5 text-emerald-400" />
+        <span>Order {orderId} placed! The kitchen has it.</span>
+      </div>
+    </div>
+  );
+}
 
 function TrackOrderContent() {
   const searchParams = useSearchParams();
@@ -46,6 +102,10 @@ function TrackOrderContent() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
+      {isHydrated && urlId && urlId === lastOrderId && (
+        <OrderCelebration orderId={urlId} />
+      )}
+
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>

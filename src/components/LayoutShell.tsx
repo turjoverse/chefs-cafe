@@ -6,6 +6,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { AddonModal } from "@/components/AddonModal";
 import { CartDrawer } from "@/components/CartDrawer";
+import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { ToastContainer } from "@/components/Toast";
 
 export function LayoutShell({ children }: { children: React.ReactNode }) {
@@ -31,6 +32,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
       <Footer />
       <AddonModal />
       <CartDrawer />
+      <MobileBottomNav />
       <ToastContainer />
     </>
   );
